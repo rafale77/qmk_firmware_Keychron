@@ -16,6 +16,9 @@
  */
 
 #include "quantum.h"
+#include "wireless.h"
+#include "battery.h"
+#include "slider.h"
 
 #ifdef RGB_MATRIX_ENABLE
 
@@ -163,11 +166,12 @@ bool rgb_matrix_indicators_advanced_kb(uint8_t led_min, uint8_t led_max) {
     if (!rgb_matrix_indicators_advanced_user(led_min, led_max)) {
         return false;
     }
+    bool blink = battery_warning_blink();
     uint8_t k = 0; // position among the sidelight LEDs, counted from LED 0
     for (uint8_t i = 0; i < RGB_MATRIX_LED_COUNT; i++) {
         if (!HAS_FLAGS(g_led_config.flags[i], LED_FLAG_UNDERGLOW)) continue;
         if (i >= led_min && i < led_max) {
-            rgb_t c = (k < RGBLIGHT_LED_COUNT) ? side_leds[k] : (rgb_t){0, 0, 0};
+            rgb_t c = blink ? (rgb_t){160, 0, 0} : ((k < RGBLIGHT_LED_COUNT) ? side_leds[k] : (rgb_t){0, 0, 0});
             rgb_matrix_set_color(i, c.r, c.g, c.b);
         }
         k++;
@@ -183,7 +187,14 @@ void keyboard_post_init_kb(void) {
   #ifdef NUMPAD_SIDELIGHTS
       rgb_matrix_set_flags_noeeprom(LED_FLAG_KEYLIGHT | LED_FLAG_MODIFIER); // effects run on the keys only
   #endif
+    wireless_init();
+    battery_init();
     keyboard_post_init_user();
 }
-
 #endif
+
+void housekeeping_task_kb(void) {
+    wireless_task();
+    battery_task();
+    slider_task();
+}

@@ -67,7 +67,6 @@
           "solid_multisplash": true
       },
         "timeout": 1200000,
-        "sleep": true,
         "layout": [
             {"matrix": [0, 0], "x": 45, "y": 0, "flags": 4},
             {"matrix": [0, 1], "x": 90, "y": 0, "flags": 4},
@@ -121,7 +120,6 @@
               "brightness_steps": 8,
               "hue_steps": 8,
               "saturation_steps": 8,
-              "sleep": true
             },
     "processor": "WB32F3G71",
     "bootloader": "wb32-dfu",

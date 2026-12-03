@@ -4,7 +4,7 @@
 
 A 17 Key macropad made and sold by Glorious LLC, equipped with a WB32 microcontroller, with support for a rotary encoder.
 
-* Keyboard Maintainer: [GloriousThrall](https://github.com/GloriousThrall)
+* Keyboard Maintainer: [Rafale77](https://github.com/rafale77)
 * Hardware Supported: GMMK Numpad
 * Hardware Availability: [GloriousPCGaming.com](https://www.gloriousgaming.com/products/gmmk-numpad)
 

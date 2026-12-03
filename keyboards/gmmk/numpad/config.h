@@ -36,3 +36,13 @@
 
 #define SOLID_SPLASH_RING_WIDTH  80
 #define SOLID_SPLASH_MAX_RADIUS  150
+
+#define NO_USB_STARTUP_CHECK
+// #define WIRELESS_DEBUG        // uncomment (with CONSOLE_ENABLE = yes, MIDI_ENABLE = no) to log radio traffic
+#define RADIO_WAKE_PIN A8
+#define BT_SWITCH_PIN C14
+#define BATTERY_PIN A0
+#define CHARGE_STATUS_PIN C13 // low = charging (inferred from the stock firmware)
+#define CHARGE_STATUS_PIN C13           // low = charging (inferred from the stock firmware)
+#define RADIO_ENABLE_PIN B14 // powers/enables the radio (high at boot, as the stock firmware does)
+#define USB_DETECT_PIN B9 // high = USB cable present (inferred from the stock firmware)
