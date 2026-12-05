@@ -38,7 +38,7 @@
 #define SOLID_SPLASH_MAX_RADIUS  150
 
 #define NO_USB_STARTUP_CHECK
-// #define WIRELESS_DEBUG        // uncomment (with CONSOLE_ENABLE = yes, MIDI_ENABLE = no) to log radio traffic
+//#define WIRELESS_DEBUG        // uncomment (with CONSOLE_ENABLE = yes, MIDI_ENABLE = no) to log radio traffic
 #define RADIO_WAKE_PIN A8
 #define BT_SWITCH_PIN C14
 #define BATTERY_PIN A0

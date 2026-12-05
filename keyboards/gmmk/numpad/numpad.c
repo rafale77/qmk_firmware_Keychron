@@ -19,6 +19,7 @@
 #include "wireless.h"
 #include "battery.h"
 #include "slider.h"
+#include "hostkeys.h"
 
 #ifdef RGB_MATRIX_ENABLE
 
@@ -73,6 +74,11 @@ void keyboard_pre_init_kb(void) {
 }
 #    endif
 
+bool process_record_kb(uint16_t keycode, keyrecord_t *record) {
+    if (!hostkeys_process(record)) return false;
+    return process_record_user(keycode, record);
+}
+
 // ---- Solid FX: saved color settings + VIA controls ----
 #if defined(ENABLE_RGB_MATRIX_SOLID_SPLASH) || defined(ENABLE_RGB_MATRIX_SOLID_MULTISPLASH) || defined(ENABLE_RGB_MATRIX_SOLID_REACTIVE_WIDE) || defined(ENABLE_RGB_MATRIX_SOLID_REACTIVE_MULTIWIDE)
 #    define NUMPAD_SOLID_FX
@@ -91,8 +97,12 @@ typedef struct {
 
 _Static_assert((EECONFIG_KB_DATA_SIZE) >= sizeof(solid_fx_eeprom_t), "Define EECONFIG_KB_DATA_SIZE 9 in config.h");
 
+#define HOST_DATA_MAGIC 0x5A
+static uint8_t saved_host   = 1;
+static uint8_t saved_paired = 0x01; // first boot after this change: assume host 1 is the Mac you already paired
+
 static void solid_fx_save(void) {
-    solid_fx_eeprom_t d = {SOLID_FX_MAGIC, solid_fx_hue, solid_fx_sat, solid_fx_val, solid_fx_fade_pct, {0}};
+    solid_fx_eeprom_t d = {SOLID_FX_MAGIC, solid_fx_hue, solid_fx_sat, solid_fx_val, solid_fx_fade_pct, {saved_host, saved_paired, HOST_DATA_MAGIC, 0}};
     eeconfig_update_kb_datablock(&d, 0, sizeof(d));
 }
 
@@ -107,6 +117,19 @@ static void solid_fx_load(void) {
     solid_fx_sat      = d.sat;
     solid_fx_val      = d.val;
     solid_fx_fade_pct = d.fade_pct > 100 ? 100 : d.fade_pct;
+    if (d.reserved[2] == HOST_DATA_MAGIC) {
+        saved_host   = (d.reserved[0] >= 1 && d.reserved[0] <= 3) ? d.reserved[0] : 1;
+        saved_paired = d.reserved[1] & 0x07;
+    }
+}
+
+uint8_t numpad_saved_host(void) { return saved_host; }
+uint8_t numpad_saved_paired(void) { return saved_paired; }
+void    numpad_save_wireless(uint8_t host, uint8_t paired_mask) {
+    if (host == saved_host && paired_mask == saved_paired) return;
+    saved_host   = host;
+    saved_paired = paired_mask;
+    solid_fx_save();
 }
 
 #    ifdef VIA_ENABLE
@@ -161,6 +184,9 @@ const rgblight_driver_t rgblight_driver = {
     .flush         = side_flush,
 };
 
+
+
+
 // Paint the remembered colors onto the sidelight LEDs every frame
 bool rgb_matrix_indicators_advanced_kb(uint8_t led_min, uint8_t led_max) {
     if (!rgb_matrix_indicators_advanced_user(led_min, led_max)) {
@@ -176,6 +202,7 @@ bool rgb_matrix_indicators_advanced_kb(uint8_t led_min, uint8_t led_max) {
         }
         k++;
     }
+      hostkeys_indicators(led_min, led_max);
     return true;
 }
 #endif
@@ -193,8 +220,10 @@ void keyboard_post_init_kb(void) {
 }
 #endif
 
+
 void housekeeping_task_kb(void) {
     wireless_task();
     battery_task();
+    hostkeys_task();
     slider_task();
 }
