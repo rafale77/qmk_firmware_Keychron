@@ -7,34 +7,159 @@ A 17 Key macropad made and sold by Glorious LLC, equipped with a WB32 microcontr
 * Keyboard Maintainer: [Rafale77](https://github.com/rafale77)
 * Hardware Supported: GMMK Numpad
 * Hardware Availability: [GloriousPCGaming.com](https://www.gloriousgaming.com/products/gmmk-numpad)
+# GMMK Numpad: Bluetooth for QMK
 
-Make example for this keyboard (after setting up your build environment):
+Bluetooth support for the Glorious GMMK Numpad running QMK. The numpad has a radio module on board, but the stock QMK port marks Bluetooth as broken. This code drives that module directly.
 
-    make gmmk/numpad:default
+- Three Bluetooth host slots, switched from the keypad itself
+- Pairing and reconnecting without any VIA setup
+- Keys go over USB when a cable is plugged in, over Bluetooth when running on battery
+- Battery level shown on the host (for example in the macOS Bluetooth menu)
+- Low-battery warnings, brightness limiting and a safe shutdown
+- Automatic recovery when the radio stops answering
 
-Flashing example for this keyboard:
+The radio module identifies itself as `ITON Bluetooth HID Adapter A01`. The firmware talks to it with text AT commands over UART1. The protocol was worked out from the stock Glorious firmware, for interoperability with your own device.
 
-    make gmmk/numpad:default:flash
+## Quick start
 
-See the [build environment setup](https://docs.qmk.fm/#/getting_started_build_tools) and the [make instructions](https://docs.qmk.fm/#/getting_started_make_guide) for more information. Brand new to QMK? Start with our [Complete Newbs Guide](https://docs.qmk.fm/#/newbs).
+| What you want | What to do |
+|---|---|
+| Switch to host 1, 2 or 3 | Hold **Num Lock** and **1**, **2** or **3** for 3 seconds |
+| Pair a new device on the current host slot | Hold **Num Lock** and **+** for 3 seconds |
+| Use Bluetooth | Unplug USB and slide the Off/BT switch to **BT** |
+| Wake the numpad after it went to sleep | Press any key |
 
-## Bootloader
+These key combinations are fixed in the firmware. They use matrix positions, not keycodes, so VIA cannot reassign them and reassigning those keys in VIA does not affect them.
 
-Enter the bootloader in 3 ways:
+A plain tap of Num Lock still works. It is delayed until the key is released, because the firmware has to wait and see whether you are starting a combination.
 
-* **Bootmagic reset**: Hold down the Num key and plug in the keyboard
-* **Keycode in layout**: Press the Num+Del key which is mapped to `QK_BOOT`
-* **Physical switch**: Pinhole located ubnde the zero key press while inserting the USB
-* **From Glorious Core Firmware**: Press Enter+Plus at the same time while plugging in the USB
+## Where do key presses go?
 
-## Slider
+| Situation | Keys go to |
+|---|---|
+| USB cable plugged in (any switch position) | USB |
+| Battery, BT switch on, host connected | Bluetooth |
+| Battery, BT switch on, host not connected yet | Queued, then sent once the host connects (up to 8 reports, up to 5 seconds old) |
+| Anything else | USB (nothing receives them without a cable) |
 
-The slider is currently compatible with [Midi2Vol](https://github.com/jesusvallejo/Midi2Vol), [Midi Mixer (Windows)](https://github.com/jpwilliams/midi-mixer-releases/releases), [Midi2Lightroom (Mac)](https://rsjaffe.github.io/MIDI2LR/), and [ControllerMate (Mac)](https://www.orderedbytes.com/controllermate/)
+On Bluetooth the keyboard uses 6-key rollover. NKRO is switched off at start-up because the radio carries 6-key reports only.
 
-## Encoder Button
+## Pairing and switching in detail
 
-The Button is set to KC_CALC by default and is located at 2,3 on the matrix
+Each host slot (1, 2, 3) is a separate pairing inside the radio module. The module keeps the pairing information itself. The firmware remembers two things in EEPROM: which slot was last used, and which slots have ever connected ("paired" flags).
 
-## Broken
+### At power-up
 
-* Bluetooth functionality
+1. The radio is switched on (PB14) and given 1.5 s to start (3 s on battery).
+2. The firmware connects to the slot that was last used:
+   - If that slot has been paired before, it asks the module to reconnect to that host.
+   - If it was never paired, the numpad becomes discoverable.
+
+### Switching host (Num Lock + 1, 2 or 3 held for 3 s)
+
+1. The host's number key flashes white for 1 second.
+2. If a host is connected, it is disconnected, and the firmware waits for the module to confirm.
+3. The module is told to use the new slot. It restarts its Bluetooth side, so the firmware stays completely silent for 1.2 seconds and then pings it until it answers.
+4. Then:
+   - **Slot already paired:** the module reconnects to that host. The key blinks blue slowly while this is going on.
+   - **Slot never paired:** the module becomes discoverable. The key blinks green.
+5. The firmware waits **15 seconds** for a connection:
+   - Connected: the key flashes green for 1 second. The slot is recorded as paired. Normal operation resumes.
+   - Not connected after 15 s: the key flashes red for 1 second and the radio goes into deep sleep to save the battery.
+
+### Pairing (Num Lock + + held for 3 s)
+
+Works on whichever slot is current, paired or not, and is the way to pair a new device or re-pair a slot.
+
+1. The slot's "paired" flag is cleared, any connected host is disconnected, and the module becomes discoverable.
+2. The slot's number key blinks green (half a second on, half a second off) for up to 15 seconds.
+3. When a device connects, the flag is set again and the key flashes green for 1 second. Otherwise the radio goes to deep sleep (red flash).
+4. After a new pairing the firmware stays quiet for **10 seconds**. A freshly paired host is busy bonding and reading the module's services, and the module can misbehave if it is polled during that time.
+
+### When the connection drops
+
+If the host disappears (it went to sleep, moved out of range, Bluetooth was turned off), the firmware waits 3 seconds, then tries to reconnect for 15 seconds, then goes to deep sleep. The slot's number key blinks blue during the attempt.
+
+### Deep sleep
+
+After a failed 15-second attempt the radio is put to sleep. **Any key press wakes it**: the firmware pulses the wake line, sends a ping, and repeats the connect or pair sequence for the current slot. Keys you press while it reconnects are queued and delivered once the host is back (if that takes longer than 5 seconds they are discarded).
+
+### Remembered state
+
+| What | Where | Notes |
+|---|---|---|
+| Last used slot | EEPROM (spare bytes of the Solid FX block) | Restored at boot |
+| Paired flags (3 bits) | EEPROM | Set when a connection succeeds on that slot; cleared by Num Lock + + before re-pairing |
+| The actual bonds | Inside the radio module | The firmware cannot read them |
+
+If the module loses a bond (for example after it was reset) while the flag still says "paired", the firmware only reconnects and never pairs. Fix it with Num Lock + +.
+
+## LED feedback
+
+The host indicator uses the number key (1, 2 or 3) of the current slot. It is drawn on top of the normal effect and disappears afterwards. It is not shown when the front effect is "None" or the lights are off.
+
+| Situation | Host key LED |
+|---|---|
+| Host selected (the combination was held for 3 s) | White, 1 s |
+| Discoverable / pairing | Green blinking, 0.5 s on, 0.5 s off |
+| Reconnecting to a paired host | Blue blinking, 1 s on, 1 s off |
+| Connected | Green, 1 s |
+| Connection attempt failed, going to sleep | Red, 1 s |
+
+The sidelights are RGB Light effects, painted by the firmware onto the sidelight LEDs. They can be changed from VIA and are separate from the key effects.
+
+## Battery
+
+### Measurement
+
+The battery voltage is read on PA0 through the ADC every 100 ms. The firmware averages 20 samples (about 2 seconds) and converts the result to a percentage with the same calibration as the stock firmware:
+
+| ADC reading (12-bit counts) | Battery |
+|---|---|
+| 2091 | 0 % |
+| 2568 | 100 % |
+
+The shown percentage moves toward the measured one by 1 % per update, so it never jumps.
+
+### Charging
+
+PC13 is the charger status input (low = charging). While charging, or while USB is present, the voltage reads high and the percentage is not reliable, so:
+
+- the displayed percentage may only rise, by 1 % per minute, and
+- all low-battery behaviours are switched off.
+
+### Low-battery behaviour
+
+| Battery | Behaviour |
+|---|---|
+| 20 % or less | The sidelights blink red for 0.3 s every 5 s |
+| 10 % or less | Maximum brightness is limited to 30 %. The brightness you had chosen is restored when the battery recovers |
+| 5 % or less | All lights off |
+| 2 % or less | Radio put into deep sleep and switched off, LED driver power off. The numpad restarts when USB or the charger is connected |
+
+Recovery has 3 points of hysteresis: a level is only left once the battery is more than 3 % above the threshold that triggered it, so the numpad does not flap between states.
+
+The brightness limit works on the live brightness, whether it was set by the slider, the keys or VIA. If you raise the brightness while the limit is active it is clamped again, and the brightness you asked for is restored when the limit ends. The restore is held in memory only, so a reboot while limited keeps the limited value.
+
+## Reliability
+
+Wireless links lose bytes now and then, so the driver does not simply fire and forget:
+
+- **Key reports** wait for the module's `OK`. If none arrives within 24 ms, a filler frame as long as the real report is sent to re-synchronise the module's parser, and the report is sent again. A report is a complete state, so repeating it is harmless. After 4 attempts the radio is considered stuck.
+- **Stuck radio:** PB14 is pulled low for 1 second to reset it, then everything starts again from the saved slot. Keys fall back to USB while the radio is down.
+- **Silence watchdog:** if the radio sends nothing at all for 10 seconds (outside deep sleep and the deliberate quiet periods) it is reset as well.
+- **Giving up:** after 5 resets in a row without any reply from the radio, the driver stops. Pressing a key tries again.
+- **Commands that matter** (`AT+CONN`, `AT+DISCOVER`, `AT+DISCONN`) wait for an answer too. Battery reports, consumer keys and status polling are sent once.
+
+## Known limitations
+
+- Bluetooth carries 6-key rollover and basic keys only. There is no mouse support. Consumer keys (volume and so on) are sent but not acknowledged, and I have not tested their byte order.
+- The module has no command to list or delete pairings, so the "paired" flags are the firmware's best knowledge.
+- A freshly paired host may take several seconds to start accepting keys.
+- With USB present or while charging the percentage is only an estimate, and low-battery handling is switched off.
+- The MCU never enters a low-power state. Deep sleep and the 2 % shutdown switch off the radio and the LEDs, but the microcontroller keeps running.
+- The stock firmware's battery-level animation and its Num Lock + `+`/`-` pairing keys are not implemented. The host keys above replace them.
+
+## License
+
+GPL-2.0-or-later, like QMK.
