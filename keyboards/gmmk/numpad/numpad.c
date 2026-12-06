@@ -214,16 +214,16 @@ void keyboard_post_init_kb(void) {
   #ifdef NUMPAD_SIDELIGHTS
       rgb_matrix_set_flags_noeeprom(LED_FLAG_KEYLIGHT | LED_FLAG_MODIFIER); // effects run on the keys only
   #endif
-    wireless_init();
     battery_init();
+    wireless_init();
     keyboard_post_init_user();
 }
 #endif
 
 
 void housekeeping_task_kb(void) {
-    wireless_task();
     battery_task();
     hostkeys_task();
     slider_task();
+    wireless_task();
 }

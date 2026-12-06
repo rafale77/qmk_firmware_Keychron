@@ -533,13 +533,12 @@ void wireless_wake(void) {
 }
 
 void wireless_init(void) {
+    gpio_set_pin_output(RADIO_ENABLE_PIN);
+    gpio_write_pin_high(RADIO_ENABLE_PIN); // radio on, as the stock firmware does at boot
     gpio_set_pin_input(BT_SWITCH_PIN);
     gpio_set_pin_input(USB_DETECT_PIN);
     gpio_set_pin_output(RADIO_WAKE_PIN);
     gpio_write_pin_low(RADIO_WAKE_PIN);
-    gpio_set_pin_output(RADIO_ENABLE_PIN);
-    gpio_write_pin_high(RADIO_ENABLE_PIN); // radio on, as the stock firmware does at boot
-
     bool sw   = gpio_read_pin(BT_SWITCH_PIN) != 0;
     bool usb  = gpio_read_pin(USB_DETECT_PIN) != 0;
     bt_switch = (debounced_t){sw, sw, timer_read32()};
