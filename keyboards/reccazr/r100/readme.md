@@ -2,7 +2,7 @@
 
 A compact-96% layout walnut mechanical keyboard with North facing per-key RGB, three connection modes (USB cable, Bluetooth and a 2.4 GHz dongle) and a built-in 400mAH battery, running custom QMK firmware.
 
-![Reccazr R100]([https://i.imgur.com/xnUJyQF.jpeg)
+![Reccazr R100]([https://i.imgur.com/xnUJyQF.jpeg])
 
 * Keyboard Maintainer: [Rafale77](https://github.com/rafale77)
 * Hardware Supported: Reccazr R100
