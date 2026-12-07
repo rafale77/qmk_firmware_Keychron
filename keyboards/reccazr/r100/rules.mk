@@ -51,12 +51,8 @@ SRC += rdmctmzt_common.c \
 	user_emi.c \
 	user_led_custom.c \
 	user_spi.c \
-	user_system.c \
-	es32_usb_fix.c
+	user_system.c
 
 # Include FS026 SPI driver
 VPATH += lib/chibios-contrib/os/common/ext/CMSIS/ES32/FS026/md
 SRC += lib/chibios-contrib/os/common/ext/CMSIS/ES32/FS026/md/md_spi.c
-
-# ES32 USB driver SET_ADDRESS fix (lib/rdmctmzt_common/es32_usb_fix.c)
-EXTRALDFLAGS += -Wl,--wrap=usb_lld_set_address -Wl,--wrap=_usb_ep0in -Wl,--wrap=_usb_reset

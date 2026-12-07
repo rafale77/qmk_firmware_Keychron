@@ -107,7 +107,7 @@ without key presses (3 minutes on battery, see below). Defaults apply after a se
 
 ## Library fixes
 
-`lib/rdmctmzt_common` carries two changes made for this board:
+`lib/rdmctmzt_common` carries these changes made for this board:
 
 * **USB restart after wireless.** Switching back to USB (mode switch,
   `MD_USB`, or plugging the cable in while wireless) used to re-initialise
@@ -117,15 +117,15 @@ without key presses (3 minutes on battery, see below). Defaults apply after a se
   did not help. `es_restart_usb_driver()` now only re-enables the USB clock
   and flags a restart; `es_usb_restart_task()` (from the housekeeping task)
   restarts the driver through ChibiOS (`restart_usb_driver()`).
-* **USB SET_ADDRESS fix** (`es32_usb_fix.c`, linker wraps in `rules.mk`, the
-  ChibiOS-Contrib submodule is untouched). The ES32 USB driver busy-waited
-  about 2 ms between arming the status stage of SET_ADDRESS in hardware and
-  arming it again in software. When the host finished the status stage during
-  that wait, a stale zero-length packet stayed armed on EP0 and the next
-  request (GET_DESCRIPTOR at the new address) could not be answered: the host
-  retried, reset and gave up, leaving the keyboard "address assigned" but
-  never configured. It depended on build layout and host timing, so it looked
-  random. The address is now written right after the status stage completes.
+* **USB SET_ADDRESS** (fixed upstream, no workaround in this port). The old
+  ES32 USB driver busy-waited about 2 ms between arming the status stage of
+  SET_ADDRESS in hardware and arming it again in software. When the host
+  finished the status stage during that wait, a stale zero-length packet
+  stayed armed on EP0 and GET_DESCRIPTOR at the new address could not be
+  answered, so the keyboard randomly failed to enumerate. The official
+  ChibiOS-Contrib now records the address and writes it after the status
+  stage (used here through rafale77/ChibiOS-Contrib); this port carried its
+  own fix (linker wraps) until then.
 * **HRC48 trimming (CSU) configured explicitly** (`User_Usb_Init()`): starts
   from the factory trim and targets 48 MHz from USB SOF (reload 47999).
 * **USB priority** (`USB_PRIORITY_ENABLE`, default 0, `es_usb_priority_task()`
