@@ -1077,7 +1077,5 @@
       ]
     ]
   },
-  "keycodes": [
-    "qmk_lighting"
-  ]
+  "keycodes": ["qmk_rgb_matrix_keycodes"]
 }
