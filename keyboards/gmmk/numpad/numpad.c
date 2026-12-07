@@ -65,11 +65,14 @@ const aw20216s_led_t PROGMEM g_aw20216s_leds[AW20216S_LED_COUNT] = {
 
 #    ifdef AW20216S_PW_EN_PIN
 
+static void numpad_early_init(void);
+
 void keyboard_pre_init_kb(void) {
     wait_ms(2000);
     gpio_set_pin_output(AW20216S_PW_EN_PIN);
     gpio_write_pin_high(AW20216S_PW_EN_PIN);
 
+    numpad_early_init();
     keyboard_pre_init_user();
 }
 #    endif
@@ -80,7 +83,7 @@ bool process_record_kb(uint16_t keycode, keyrecord_t *record) {
 }
 
 // ---- Solid FX: saved color settings + VIA controls ----
-#if defined(ENABLE_RGB_MATRIX_SOLID_SPLASH) || defined(ENABLE_RGB_MATRIX_SOLID_MULTISPLASH) || defined(ENABLE_RGB_MATRIX_SOLID_REACTIVE_WIDE) || defined(ENABLE_RGB_MATRIX_SOLID_REACTIVE_MULTIWIDE)
+#if defined(ENABLE_RGB_MATRIX_SOLID_SPLASH) || defined(ENABLE_RGB_MATRIX_SOLID_MULTISPLASH) || defined(ENABLE_RGB_MATRIX_SOLID_REACTIVE_WIDE) || defined(ENABLE_RGB_MATRIX_SOLID_REACTIVE_MULTIWIDE) || defined(ENABLE_RGB_MATRIX_SOLID_REACTIVE_CROSS) || defined(ENABLE_RGB_MATRIX_SOLID_REACTIVE_MULTICROSS) || defined(ENABLE_RGB_MATRIX_SOLID_REACTIVE_NEXUS) || defined(ENABLE_RGB_MATRIX_SOLID_REACTIVE_MULTINEXUS)
 #    define NUMPAD_SOLID_FX
 #    ifdef VIA_ENABLE
 #        include "via.h"
@@ -207,6 +210,17 @@ bool rgb_matrix_indicators_advanced_kb(uint8_t led_min, uint8_t led_max) {
 }
 #endif
 
+// ---- Early init: radio and battery are brought up in keyboard_pre_init_kb, i.e. BEFORE QMK's keyboard_init() ----
+// keyboard_init() is what starts RGBLight (and so any saved animated sidelight mode), so the wireless side is
+// now ready first. Its saved host/paired state lives in the same EEPROM block as Solid FX, which is loaded first.
+static void numpad_early_init(void) {
+#ifdef NUMPAD_SOLID_FX
+    solid_fx_load();
+#endif
+    battery_init();
+    wireless_init();
+}
+
 void keyboard_post_init_kb(void) {
   #ifdef NUMPAD_SOLID_FX
       solid_fx_load();
@@ -214,8 +228,6 @@ void keyboard_post_init_kb(void) {
   #ifdef NUMPAD_SIDELIGHTS
       rgb_matrix_set_flags_noeeprom(LED_FLAG_KEYLIGHT | LED_FLAG_MODIFIER); // effects run on the keys only
   #endif
-    battery_init();
-    wireless_init();
     keyboard_post_init_user();
 }
 #endif

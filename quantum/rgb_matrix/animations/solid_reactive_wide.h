@@ -9,7 +9,7 @@ RGB_MATRIX_EFFECT(SOLID_REACTIVE_MULTIWIDE)
 
 #    ifdef RGB_MATRIX_CUSTOM_EFFECT_IMPLS
 
-/// ---- Shared helpers: keep this block identical in solid_splash.h and solid_reactive_wide.h ----
+// ---- Shared helpers: keep this block identical in every file that contains it ----
 #        ifndef SOLID_FX_HELPERS_DEFINED
 #            define SOLID_FX_HELPERS_DEFINED
 

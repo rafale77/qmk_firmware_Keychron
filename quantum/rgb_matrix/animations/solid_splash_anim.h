@@ -9,7 +9,7 @@ RGB_MATRIX_EFFECT(SOLID_MULTISPLASH)
 
 #    ifdef RGB_MATRIX_CUSTOM_EFFECT_IMPLS
 
-// ---- Shared helpers: keep this block identical in solid_splash.h and solid_reactive_wide.h ----
+// ---- Shared helpers: keep this block identical in every file that contains it ----
 #        ifndef SOLID_FX_HELPERS_DEFINED
 #            define SOLID_FX_HELPERS_DEFINED
 
@@ -57,7 +57,7 @@ static inline rgb_t solid_fx_blend(uint8_t amount, hsv_t bg) {
     return rgb_matrix_hsv_to_rgb(out);
 }
 #        endif // SOLID_FX_HELPERS_DEFINED
-// ---- end shared helpers ----sg
+// ---- end shared helpers ----
 
 // Splash ring size (hard-coded). Smaller = smaller ring. Override in config.h.
 // Width: how long each LED stays lit after the wave passes it (ring thickness).

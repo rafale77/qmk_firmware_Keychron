@@ -345,6 +345,15 @@ static void transport_task(void) {
     bt_active = want_bt;
     clear_keyboard(); // release anything held on the old path
     if (!want_bt) keyq_clear();
+    // The Bluetooth path carries 6KRO reports only: switch NKRO off while it is in use and give it back on USB.
+    // keymap_config is changed in RAM only, so the NKRO setting stored in EEPROM is not touched.
+    static bool nkro_before_bt = false;
+    if (want_bt) {
+        nkro_before_bt     = keymap_config.nkro;
+        keymap_config.nkro = false;
+    } else {
+        keymap_config.nkro = nkro_before_bt;
+    }
     host_set_driver(want_bt ? &bt_driver : &chibios_driver);
     if (want_bt) led_set(host_leds);
     clear_keyboard();
@@ -548,7 +557,6 @@ void wireless_init(void) {
     paired_mask = numpad_saved_paired() & 0x07;
     if (host < 1 || host > 3) host = 1;
 
-    keymap_config.nkro = false; // the Bluetooth path carries 6KRO reports only
     radio_up_at        = timer_read32() + radio_boot_ms();
     last_rx            = timer_read32();
 }
