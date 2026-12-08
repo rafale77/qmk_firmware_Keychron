@@ -4,7 +4,7 @@
 
 *A short description of the keyboard/project*
 
-* Keyboard Maintainer: [luantty2](https://github.com/luantty2)
+* Keyboard Maintainer: [Rafale77](https://github.com/Rafale77)
 * Hardware Supported: *The PCBs, controllers supported*
 * Hardware Availability: *Links to where you can find this hardware*
 
