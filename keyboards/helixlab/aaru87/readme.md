@@ -1,6 +1,6 @@
 # AARU87
 
-![AARU87](imgur.com image replace me!)
+![AARU87](https://imgur.com/BJQpjWu)
 
 *A short description of the keyboard/project*
 
