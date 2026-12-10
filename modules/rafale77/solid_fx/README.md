@@ -44,6 +44,7 @@ or in `keyboard.json`: `"default": {"animation": "community_module_solid_fx_mult
 | `SOLID_FX_LENGTH` | 255 | Animation lifetime in ticks |
 | `SOLID_SPLASH_RING_WIDTH` | 130 | Splash ring thickness |
 | `SOLID_SPLASH_MAX_RADIUS` | 250 | Splash ring reach (a key is about 12) |
+| `SOLID_FX_X_SCALE_PCT` | – | Scale horizontal distances (percent) for Wide, Cross and Nexus, for layouts whose key spacing differs in x and y |
 | `SOLID_FX_NO_<NAME>` | – | Leave an effect out, e.g. `SOLID_FX_NO_NEXUS` |
 | `SOLID_FX_NO_VIA_HANDLER` | – | Keyboard has its own VIA handler (see below) |
 
