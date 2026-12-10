@@ -15,6 +15,7 @@
  */
 
 #include <errno.h>
+#include <stdlib.h>
 #include <sys/stat.h>
 #include <sys/types.h>
 
@@ -113,3 +114,15 @@ __attribute__((weak, used)) void __cxa_pure_virtual(void) {
 }
 
 #pragma GCC diagnostic pop
+
+/* newlib's rand() (used by RGB matrix effects) asserts if its state allocation fails,
+   and newlib's __assert_func prints the message with fiprintf, which drags several KB
+   of stdio/printf code into every image. Same outcome (abort) without the message.
+   Weak, so a keyboard or library can still provide its own. */
+__attribute__((weak, noreturn)) void __assert_func(const char *file, int line, const char *func, const char *expr) {
+    (void)file;
+    (void)line;
+    (void)func;
+    (void)expr;
+    abort();
+}
