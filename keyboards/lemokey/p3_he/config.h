@@ -19,8 +19,8 @@
 #include "eeconfig_kb.h"
 
 
-/* Solid FX module: same three effects as before (Multinexus, Multiwide, Splash) */
-#define SOLID_FX_NO_MULTISPLASH
+/* Solid FX module: Multisplash, Multiwide and Multinexus */
+#define SOLID_FX_NO_SPLASH
 #define SOLID_FX_NO_WIDE
 #define SOLID_FX_NO_CROSS
 #define SOLID_FX_NO_MULTICROSS
