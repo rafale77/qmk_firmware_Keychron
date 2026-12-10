@@ -104,18 +104,6 @@
       }
     ],
     "keycodes": ["qmk_rgblight_keycodes", "qmk_rgb_matrix_keycodes"],
-    "customKeycodes": [
-      {"name": "RGB Matrix Toggle", "title": "Turn on RGB Matrix or off.", "shortName": "RM_TOG"},
-      {"name": "RGB Matrix Step", "title": "Change the mode to the next RGB Matrix animation.", "shortName": "RM_MOD"},
-      {"name": "RGB Matrix Hue", "title": "Increase the hue for RGB Matrix.", "shortName": "RM_HUI"},
-      {"name": "RGB Matrix Saturation", "title": "Increase the saturation for RGB Matrix.", "shortName": "RM_SAI"},
-      {"name": "RGB Matrix Value", "title": "Increase the brightness for RGB Matrix.", "shortName": "RM_VAI"},
-      {"name": "RGB Light Toggle", "title": "Turn on RGB Lights or off.", "shortName": "RGB_TOG"},
-      {"name": "RGB Light Step", "title": "Change the mode to the next RGB Light animation.", "shortName": "RGB_MOD"},
-      {"name": "RGB Light Hue", "title": "Increase the hue for RGB Lights.", "shortName": "RGB_HUI"},
-      {"name": "RGB Light Saturation", "title": "Increase the saturation for RGB Lights.", "shortName": "RGB_SAI"},
-      {"name": "RGB Light Value", "title": "Increase the brightness for RGB Lights.", "shortName": "RGB_VAI"}
-    ],
     "matrix": { "rows": 6, "cols": 17 },
     "layouts": {
       "keymap": [

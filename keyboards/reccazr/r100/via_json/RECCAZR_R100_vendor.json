@@ -2,7 +2,7 @@
 	"name": "RECCAZR R100",
 	"vendorId": "0x36B0",
 	"productId": "0x3019",
-	"keycodes": ["qmk_lighting"],
+	"keycodes": ["qmk_rgb_matrix_keycodes"],
 	"menus":
 	[
 		{

@@ -8,19 +8,6 @@ enum layer_names {
     _FN,
 };
 
-// Defines the keycodes used by our macros in process_record_user
-enum custom_keycodes {
-    RGB_MATRIX_TOG = SAFE_RANGE,
-    RGB_MATRIX_MOD,
-    RGB_MATRIX_HUE,
-    RGB_MATRIX_VAL,
-    RGB_MATRIX_SAT,
-    RGBLIGHT_TOG,
-    RGBLIGHT_MOD,
-    RGBLIGHT_VAL,
-    RGBLIGHT_HUE,
-    RGBLIGHT_SAT,
-};
 
 const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
     /* Base */
@@ -33,7 +20,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
     KC_LCTL,KC_LGUI,KC_LALT,           KC_SPC,               KC_RALT,KC_RGUI,MO(_FN),KC_RCTL,     KC_LEFT,KC_DOWN,KC_RGHT
     ),
     [_FN] = LAYOUT(
-    KC_TRNS,RGB_MATRIX_TOG,RGBLIGHT_TOG,KC_TRNS,KC_TRNS,RGB_MATRIX_MOD,RGB_MATRIX_HUE,RGB_MATRIX_SAT,RGB_MATRIX_VAL,RGBLIGHT_MOD,RGBLIGHT_HUE,RGBLIGHT_SAT,RGBLIGHT_VAL,KC_TRNS,KC_TRNS,KC_TRNS,  
+    KC_TRNS,RM_TOGG,UG_TOGG,KC_TRNS,KC_TRNS,RM_PREV,RM_HUEU,RM_SATU,RM_VALU,UG_PREV,UG_HUEU,UG_SATU,UG_VALU,KC_TRNS,KC_TRNS,KC_TRNS,  
     KC_TRNS, KC_TRNS,KC_TRNS,KC_TRNS,KC_TRNS,KC_TRNS,KC_TRNS,KC_TRNS,KC_TRNS,KC_TRNS,KC_TRNS,KC_TRNS,KC_TRNS,KC_TRNS,KC_TRNS,KC_TRNS,KC_TRNS, 
     KC_TRNS, KC_TRNS,KC_TRNS,KC_TRNS,KC_TRNS,KC_TRNS,KC_TRNS,KC_TRNS,KC_TRNS,KC_TRNS,KC_TRNS,KC_TRNS,KC_TRNS,KC_TRNS,KC_TRNS,KC_TRNS,KC_TRNS,  
     KC_TRNS, KC_TRNS,KC_TRNS,KC_TRNS,KC_TRNS,KC_TRNS,KC_TRNS,KC_TRNS,KC_TRNS,KC_TRNS,KC_TRNS,KC_TRNS,KC_TRNS,                      
@@ -58,94 +45,3 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
     )
 
 };
-
-bool process_record_user(uint16_t keycode, keyrecord_t *record) {
-    switch (keycode) {
-        case RGB_MATRIX_TOG:
-            if (record->event.pressed) {
-                rgb_matrix_toggle();
-            } else {
-            }
-            break;
-        case RGB_MATRIX_MOD:
-            if (record->event.pressed) {
-                if (get_mods() & MOD_MASK_SHIFT){
-                    rgb_matrix_step();
-                }
-                else{
-                    rgb_matrix_step_reverse();
-                }
-            } else {
-            }
-            break;
-        case RGB_MATRIX_HUE:
-            if (record->event.pressed) {
-                rgb_matrix_increase_hue();
-            } else {
-            }
-            break;
-        case RGB_MATRIX_VAL:
-            if (record->event.pressed) {
-                if (get_mods() & MOD_MASK_SHIFT){
-                    rgb_matrix_decrease_val();
-                }else{
-                rgb_matrix_increase_val();
-                }   
-            } else {
-            }
-            break;
-        case RGB_MATRIX_SAT:
-            if (record->event.pressed) {
-                if (get_mods() & MOD_MASK_SHIFT){
-                    rgb_matrix_decrease_sat();
-                }else{
-                rgb_matrix_increase_sat();
-                }   
-            } else {
-            }
-            break;
-        case RGBLIGHT_TOG:
-            if (record->event.pressed) {
-                rgblight_toggle();
-            } else {
-            }
-            break; 
-        case RGBLIGHT_MOD:
-            if (record->event.pressed) {
-                if (get_mods() & MOD_MASK_SHIFT){
-                    rgblight_step();
-                }else{
-                    rgblight_step_reverse();
-                }
-            } else {
-            }
-            break;
-        case RGBLIGHT_VAL:
-            if (record->event.pressed) {
-                if (get_mods() & MOD_MASK_SHIFT){
-                    rgblight_decrease_val();
-                }else{
-                rgblight_increase_val();
-                }   
-            } else {
-            }
-            break;
-        case RGBLIGHT_HUE:
-            if (record->event.pressed) {
-                rgblight_increase_hue();
-            } else {
-            }
-            break;
-        case RGBLIGHT_SAT:
-            if (record->event.pressed) {
-                if (get_mods() & MOD_MASK_SHIFT){
-                    rgblight_decrease_sat();
-                }else{
-                rgblight_increase_sat();
-                }   
-            } else {
-            }
-            break;
-    }
-    return true;
-}
