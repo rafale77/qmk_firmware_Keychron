@@ -82,47 +82,31 @@ bool process_record_kb(uint16_t keycode, keyrecord_t *record) {
     return process_record_user(keycode, record);
 }
 
-// ---- Solid FX: saved color settings + VIA controls ----
-#if defined(ENABLE_RGB_MATRIX_SOLID_SPLASH) || defined(ENABLE_RGB_MATRIX_SOLID_MULTISPLASH) || defined(ENABLE_RGB_MATRIX_SOLID_REACTIVE_WIDE) || defined(ENABLE_RGB_MATRIX_SOLID_REACTIVE_MULTIWIDE) || defined(ENABLE_RGB_MATRIX_SOLID_REACTIVE_CROSS) || defined(ENABLE_RGB_MATRIX_SOLID_REACTIVE_MULTICROSS) || defined(ENABLE_RGB_MATRIX_SOLID_REACTIVE_NEXUS) || defined(ENABLE_RGB_MATRIX_SOLID_REACTIVE_MULTINEXUS)
-#    define NUMPAD_SOLID_FX
-#    ifdef VIA_ENABLE
-#        include "via.h"
-#    endif
-
-extern uint8_t solid_fx_hue, solid_fx_sat, solid_fx_val, solid_fx_fade_pct;
-
-#    define SOLID_FX_MAGIC 0xA6
-
+// ---- Saved wireless host/paired state (keyboard EEPROM block) ----
+// Bytes 0-4 held the Solid FX settings before they moved to the solid_fx module;
+// the host data keeps its old position so existing pairings survive the update.
 typedef struct {
-    uint8_t magic, hue, sat, val, fade_pct;
-    uint8_t reserved[4]; // unused; keeps the 9-byte layout so the EEPROM isn't reset again
-} solid_fx_eeprom_t;
+    uint8_t unused[5];
+    uint8_t host, paired, magic, reserved;
+} numpad_eeprom_t;
 
-_Static_assert((EECONFIG_KB_DATA_SIZE) >= sizeof(solid_fx_eeprom_t), "Define EECONFIG_KB_DATA_SIZE 9 in config.h");
+_Static_assert((EECONFIG_KB_DATA_SIZE) >= sizeof(numpad_eeprom_t), "Define EECONFIG_KB_DATA_SIZE 9 in config.h");
 
 #define HOST_DATA_MAGIC 0x5A
 static uint8_t saved_host   = 1;
-static uint8_t saved_paired = 0x01; // first boot after this change: assume host 1 is the Mac you already paired
+static uint8_t saved_paired = 0x01; // nothing saved yet: assume host 1 is the Mac you already paired
 
-static void solid_fx_save(void) {
-    solid_fx_eeprom_t d = {SOLID_FX_MAGIC, solid_fx_hue, solid_fx_sat, solid_fx_val, solid_fx_fade_pct, {saved_host, saved_paired, HOST_DATA_MAGIC, 0}};
+static void numpad_eeprom_save(void) {
+    numpad_eeprom_t d = {{0}, saved_host, saved_paired, HOST_DATA_MAGIC, 0};
     eeconfig_update_kb_datablock(&d, 0, sizeof(d));
 }
 
-static void solid_fx_load(void) {
-    solid_fx_eeprom_t d;
+static void numpad_eeprom_load(void) {
+    numpad_eeprom_t d;
     eeconfig_read_kb_datablock(&d, 0, sizeof(d));
-    if (d.magic != SOLID_FX_MAGIC) { // blank or stale EEPROM: keep compile-time defaults and store them
-        solid_fx_save();
-        return;
-    }
-    solid_fx_hue      = d.hue;
-    solid_fx_sat      = d.sat;
-    solid_fx_val      = d.val;
-    solid_fx_fade_pct = d.fade_pct > 100 ? 100 : d.fade_pct;
-    if (d.reserved[2] == HOST_DATA_MAGIC) {
-        saved_host   = (d.reserved[0] >= 1 && d.reserved[0] <= 3) ? d.reserved[0] : 1;
-        saved_paired = d.reserved[1] & 0x07;
+    if (d.magic == HOST_DATA_MAGIC) {
+        saved_host   = (d.host >= 1 && d.host <= 3) ? d.host : 1;
+        saved_paired = d.paired & 0x07;
     }
 }
 
@@ -132,37 +116,8 @@ void    numpad_save_wireless(uint8_t host, uint8_t paired_mask) {
     if (host == saved_host && paired_mask == saved_paired) return;
     saved_host   = host;
     saved_paired = paired_mask;
-    solid_fx_save();
+    numpad_eeprom_save();
 }
-
-#    ifdef VIA_ENABLE
-void via_custom_value_command_kb(uint8_t *data, uint8_t length) {
-    // data = [ command_id, channel_id, value_id, value_data... ]
-    if (data[1] == id_custom_channel) {
-        uint8_t *v = &data[3];
-        if (data[0] == id_custom_save) {
-            solid_fx_save();
-            return;
-        }
-        if (data[2] >= 1 && data[2] <= 3) { // 1 = color, 2 = brightness, 3 = fade
-            if (data[0] == id_custom_set_value) {
-                if (data[2] == 1) { solid_fx_hue = v[0]; solid_fx_sat = v[1]; }
-                else if (data[2] == 2) { solid_fx_val = v[0]; }
-                else { solid_fx_fade_pct = v[0] > 100 ? 100 : v[0]; }
-                return;
-            }
-            if (data[0] == id_custom_get_value) {
-                if (data[2] == 1) { v[0] = solid_fx_hue; v[1] = solid_fx_sat; }
-                else if (data[2] == 2) { v[0] = solid_fx_val; }
-                else { v[0] = solid_fx_fade_pct; }
-                return;
-            }
-        }
-    }
-    data[0] = id_unhandled; // not ours: let VIA's built-in channels handle it
-}
-#    endif
-#endif
 
 // ---- Sidelights: QMK RGB Light effects shown on the sidelight LEDs ----
 #if defined(RGB_MATRIX_ENABLE) && defined(RGBLIGHT_ENABLE)
@@ -212,19 +167,14 @@ bool rgb_matrix_indicators_advanced_kb(uint8_t led_min, uint8_t led_max) {
 
 // ---- Early init: radio and battery are brought up in keyboard_pre_init_kb, i.e. BEFORE QMK's keyboard_init() ----
 // keyboard_init() is what starts RGBLight (and so any saved animated sidelight mode), so the wireless side is
-// now ready first. Its saved host/paired state lives in the same EEPROM block as Solid FX, which is loaded first.
+// now ready first. Its saved host/paired state is loaded first.
 static void numpad_early_init(void) {
-#ifdef NUMPAD_SOLID_FX
-    solid_fx_load();
-#endif
+    numpad_eeprom_load();
     battery_init();
     wireless_init();
 }
 
 void keyboard_post_init_kb(void) {
-  #ifdef NUMPAD_SOLID_FX
-      solid_fx_load();
-  #endif
   #ifdef NUMPAD_SIDELIGHTS
       rgb_matrix_set_flags_noeeprom(LED_FLAG_KEYLIGHT | LED_FLAG_MODIFIER); // effects run on the keys only
   #endif

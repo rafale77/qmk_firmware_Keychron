@@ -45,7 +45,6 @@
 #define FEE_PAGE_COUNT (8)
 #define FEE_PAGE_BASE_ADDRESS (0x1F000)
 #define FEE_MCU_FLASH_SIZE (0x1000)
-#define EECONFIG_USER_DATA_SIZE 4
 #define EECONFIG_KB_DATA_SIZE 1
 #define TRANSIENT_EEPROM_SIZE 4096
 
@@ -65,11 +64,11 @@
 #define RGB_MATRIX_MAXIMUM_BRIGHTNESS 160
 #define RGB_MATRIX_SLEEP
 /* Defaults (applied when the settings are reset, e.g. Fn+Backspace hold):
- * Solid Reactive Multiwide, cyan background (#00FFFF), FX color #FF9000. */
-#define RGB_MATRIX_DEFAULT_MODE RGB_MATRIX_SOLID_REACTIVE_MULTIWIDE
+ * Solid FX Multiwide, cyan background (#00FFFF), FX color #FF9000. */
+#define RGB_MATRIX_DEFAULT_MODE RGB_MATRIX_COMMUNITY_MODULE_SOLID_FX_MULTIWIDE
 #define RGB_MATRIX_DEFAULT_HUE 128 // cyan: 180 deg
 #define RGB_MATRIX_DEFAULT_SAT 255
-/* Solid FX splash color (shared animation headers): #FF9000 = 34 deg, 100 % sat/val */
+/* Solid FX color (solid_fx module): #FF9000 = 34 deg, 100 % sat/val */
 #define SOLID_FX_HUE_DEG 34
 #define SOLID_FX_SAT_PCT 100
 #define SOLID_FX_VAL_PCT 100

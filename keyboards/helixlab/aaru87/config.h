@@ -12,9 +12,6 @@
 #    define IS31FL3733_SYNC_1 IS31FL3733_SYNC_MASTER
 #    define IS31FL3733_SYNC_2 IS31FL3733_SYNC_SLAVE
 
-// Persistent storage for the Solid FX settings (4 bytes: hue, sat, val, fade)
-#    define EECONFIG_KB_DATA_SIZE 5
-
 #    define IS31FL3733_GLOBAL_CURRENT 0xC0   // default is 0xFF
 #    define IS31FL3733_SW_PULLUP   IS31FL3733_PUR_8K_OHM
 #    define IS31FL3733_CS_PULLDOWN IS31FL3733_PDR_8K_OHM

@@ -100,7 +100,8 @@ remapping or moving the Fn key.
 Top-right keys: `Home PgUp PgDn End PrtSc Pause`; `Fn+Home` = Insert.
 The Num Lock key sends Delete; `Fn`+that key toggles Num Lock.
 
-RGB defaults: Solid Reactive Multiwide with a cyan background (`#00FFFF`)
+RGB defaults: Solid FX Multiwide (from the `rafale77/solid_fx` community
+module) with a cyan background (`#00FFFF`)
 and an orange FX color (`#FF9000`), and the RGB turns off after 10 minutes
 without key presses (3 minutes on battery, see below). Defaults apply after a settings reset (hold
 `Fn+Backspace`).

@@ -3,6 +3,7 @@
     "manufacturer": "Glorious",
     "url": "https://www.gloriousgaming.com/products/gmmk-numpad",
     "maintainer": "rafale77",
+    "modules": ["rafale77/solid_fx"],
     "usb": {
         "vid": "0x320F",
         "pid": "0x5088",
@@ -55,16 +56,8 @@
           "typing_heatmap": true,
           "solid_reactive_simple": true,
           "solid_reactive": true,
-          "solid_reactive_wide": true,
-          "solid_reactive_multiwide": true,
-          "solid_reactive_cross": true,
-          "solid_reactive_multicross": true,
-          "solid_reactive_nexus": true,
-          "solid_reactive_multinexus": true,
           "splash": true,
-          "multisplash": true,
-          "solid_splash": true,
-          "solid_multisplash": true
+          "multisplash": true
       },
         "timeout": 1200000,
         "layout": [
@@ -119,7 +112,7 @@
               },
               "brightness_steps": 8,
               "hue_steps": 8,
-              "saturation_steps": 8,
+              "saturation_steps": 8
             },
     "processor": "WB32F3G71",
     "bootloader": "wb32-dfu",

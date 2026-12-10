@@ -161,7 +161,7 @@ The battery LED may also show red or green from the charging circuit itself. Bot
 
 ## Lighting
 
-* Default effect: **Solid Reactive Multiwide**, with a cyan background and orange ripples from each key press.
+* Default effect: **Solid FX Multiwide**, with a cyan background and orange ripples from each key press.
 * The lighting turns off after **10 minutes** without key presses on a cable, and after **3 minutes** on battery. The next key press turns it back on.
 * On battery the lighting is limited to about 60 % of full brightness. Plugging in the cable restores full brightness straight away.
 * Change the effect, colour, brightness and speed with the Fn keys above or in VIA.

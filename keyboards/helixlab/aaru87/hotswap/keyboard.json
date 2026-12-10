@@ -1,4 +1,5 @@
 {
+    "modules": ["rafale77/solid_fx"],
     "features": {
         "rgb_matrix": true,
         "rgblight": true
@@ -39,19 +40,11 @@
             "typing_heatmap": true,
             "solid_reactive_simple": true,
             "solid_reactive": true,
-            "solid_reactive_wide": true,
-            "solid_reactive_multiwide": true,
-            "solid_reactive_cross": true,
-            "solid_reactive_multicross": true,
-            "solid_reactive_nexus": true,
-            "solid_reactive_multinexus": true,
             "splash": true,
-            "multisplash": true,
-            "solid_splash": true,
-            "solid_multisplash": true
+            "multisplash": true
         },
         "default": {
-            "animation": "solid_multisplash",
+            "animation": "community_module_solid_fx_multisplash",
             "hue": 128,
             "sat": 255,
             "val": 255,

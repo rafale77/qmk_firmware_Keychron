@@ -46,3 +46,7 @@
 #define CHARGE_STATUS_PIN C13           // low = charging (inferred from the stock firmware)
 #define RADIO_ENABLE_PIN B14 // powers/enables the radio (high at boot, as the stock firmware does)
 #define USB_DETECT_PIN B9 // high = USB cable present (inferred from the stock firmware)
+
+// Solid FX Wide, Cross and Nexus: this layout's key pitch is 45 units across but only 16 down, so shrink
+// horizontal distances (16/45 = 36%) to make them spread evenly in all directions.
+#define SOLID_FX_X_SCALE_PCT 36

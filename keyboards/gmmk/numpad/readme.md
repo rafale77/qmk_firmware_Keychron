@@ -88,7 +88,7 @@ After a failed 15-second attempt the radio is put to sleep. **Any key press wake
 
 | What | Where | Notes |
 |---|---|---|
-| Last used slot | EEPROM (spare bytes of the Solid FX block) | Restored at boot |
+| Last used slot | EEPROM (keyboard block) | Restored at boot |
 | Paired flags (3 bits) | EEPROM | Set when a connection succeeds on that slot; cleared by Num Lock + + before re-pairing |
 | The actual bonds | Inside the radio module | The firmware cannot read them |
 

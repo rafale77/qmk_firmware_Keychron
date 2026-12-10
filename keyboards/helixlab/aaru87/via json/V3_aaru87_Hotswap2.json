@@ -36,32 +36,32 @@
                   "Cycle Solid Color",
                   "Cycle Left to Right",
                   "Cycle Top to Bottom",
+                  "Rainbow Chevron",
                   "Cycle In Out",
                   "Cycle In Out Dual",
-                  "Rainbow Chevron",
                   "Cycle Pinwheel",
                   "Cycle Spiral",
                   "Dual Beacon",
                   "Rainbow Beacon",
                   "Rainbow Pinwheel",
                   "Raindrops",
-                  "Jellybeain Raindrops",
+                  "Jellybean Raindrops",
                   "Hue Breathing",
                   "Hue Pendulum",
                   "Hue Wave",
                   "(Reactive) Heatmap",
                   "(Reactive) Simple",
                   "(Reactive) Reactive",
-                  "(Reactive) Wide",
-                  "(Reactive) MultiWide",
-                  "(Reactive) Cross",
-                  "(Reactive) MultiCross",
-                  "(Reactive) Nexus",
-                  "(Reactive) MultiNexus",
                   "(Reactive) Splash",
                   "(Reactive) MultiSplash",
-                  "(Reactive) Solid Splash",
-                  "(Reactive) Solid MultiSplash",
+                  "(Solid FX) Splash",
+                  "(Solid FX) MultiSplash",
+                  "(Solid FX) Wide",
+                  "(Solid FX) MultiWide",
+                  "(Solid FX) Cross",
+                  "(Solid FX) MultiCross",
+                  "(Solid FX) Nexus",
+                  "(Solid FX) MultiNexus",
                   "Indicator Only"
                 ]
               },
@@ -82,21 +82,21 @@
                 "label": "Solid FX Color",
                 "type": "color",
                 "content": ["id_solid_fx_color", 0, 1],
-                "showIf": "({id_qmk_rgb_matrix_effect} >= 31 && {id_qmk_rgb_matrix_effect} <= 36) || {id_qmk_rgb_matrix_effect} == 39 || {id_qmk_rgb_matrix_effect} == 40"
+                "showIf": "{id_qmk_rgb_matrix_effect} >= 33 && {id_qmk_rgb_matrix_effect} <= 40"
               },
               {
                 "label": "Solid FX Brightness",
                 "type": "range",
                 "options": [0, 255],
                 "content": ["id_solid_fx_brightness", 0, 2],
-                "showIf": "({id_qmk_rgb_matrix_effect} >= 31 && {id_qmk_rgb_matrix_effect} <= 36) || {id_qmk_rgb_matrix_effect} == 39 || {id_qmk_rgb_matrix_effect} == 40"
+                "showIf": "{id_qmk_rgb_matrix_effect} >= 33 && {id_qmk_rgb_matrix_effect} <= 40"
               },
               {
                 "label": "Solid FX Fade (%)",
                 "type": "range",
                 "options": [0, 100],
                 "content": ["id_solid_fx_fade", 0, 3],
-                "showIf": "({id_qmk_rgb_matrix_effect} >= 31 && {id_qmk_rgb_matrix_effect} <= 36) || {id_qmk_rgb_matrix_effect} == 39 || {id_qmk_rgb_matrix_effect} == 40"
+                "showIf": "{id_qmk_rgb_matrix_effect} >= 33 && {id_qmk_rgb_matrix_effect} <= 40"
               }
             ]
           }

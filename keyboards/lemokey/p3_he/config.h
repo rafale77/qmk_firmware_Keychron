@@ -18,7 +18,13 @@
 
 #include "eeconfig_kb.h"
 
-#define EECONFIG_USER_DATA_SIZE 5
+
+/* Solid FX module: same three effects as before (Multinexus, Multiwide, Splash) */
+#define SOLID_FX_NO_MULTISPLASH
+#define SOLID_FX_NO_WIDE
+#define SOLID_FX_NO_CROSS
+#define SOLID_FX_NO_MULTICROSS
+#define SOLID_FX_NO_NEXUS
 /* External EEPROM Configuration*/
 #define I2C_DRIVER I2CD3
 #define I2C1_SCL_PIN A8
