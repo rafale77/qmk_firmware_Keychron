@@ -25,14 +25,16 @@ void usb_set_report(usb_fs_report_t **reports, const uint8_t *data, size_t lengt
     memcpy(&(*reports)->data, data, length);
 }
 
-void usb_get_report(usb_fs_report_t **reports, uint8_t report_id, usb_fs_report_t *report) {
+bool usb_get_report(usb_fs_report_t **reports, uint8_t report_id, usb_fs_report_t *report) {
     (void)report_id;
     if (*reports == NULL) {
-        return;
+        return false;
     }
 
     report->length = (*reports)->length;
     memcpy(&report->data, &(*reports)->data, report->length);
+
+    return true;
 }
 
 void usb_reset_report(usb_fs_report_t **reports) {
@@ -41,7 +43,7 @@ void usb_reset_report(usb_fs_report_t **reports) {
     }
 
     memset(&(*reports)->data, 0, (*reports)->length);
-    (*reports)->idle_rate   = 0;
+    if (!usb_report_keep_idle_rate) (*reports)->idle_rate = 0;
     (*reports)->last_report = 0;
 }
 
@@ -57,13 +59,15 @@ void usb_shared_set_report(usb_fs_report_t **reports, const uint8_t *data, size_
     memcpy(&reports[report_id]->data, data, length);
 }
 
-void usb_shared_get_report(usb_fs_report_t **reports, uint8_t report_id, usb_fs_report_t *report) {
+bool usb_shared_get_report(usb_fs_report_t **reports, uint8_t report_id, usb_fs_report_t *report) {
     if (report_id > REPORT_ID_COUNT || reports[report_id] == NULL) {
-        return;
+        return false;
     }
 
     report->length = reports[report_id]->length;
     memcpy(&report->data, &reports[report_id]->data, report->length);
+
+    return true;
 }
 
 void usb_shared_reset_report(usb_fs_report_t **reports) {
@@ -72,7 +76,9 @@ void usb_shared_reset_report(usb_fs_report_t **reports) {
             continue;
         }
         memset(&reports[i]->data, 0, reports[i]->length);
-        reports[i]->idle_rate   = 0;
+        /* The reports of the shared endpoint start with their report ID. */
+        reports[i]->data[0]     = i;
+        if (!usb_report_keep_idle_rate) reports[i]->idle_rate = 0;
         reports[i]->last_report = 0;
     }
 }
@@ -100,7 +106,9 @@ bool usb_get_report_cb(USBDriver *driver) {
         return false;
     }
 
-    report_storage->get_report(report_storage->reports, report_id, &report);
+    if (!report_storage->get_report(report_storage->reports, report_id, &report)) {
+        return false;
+    }
 
     usbSetupTransfer(driver, (uint8_t *)report.data, report.length, NULL);
 
@@ -108,6 +116,9 @@ bool usb_get_report_cb(USBDriver *driver) {
 }
 
 static bool run_idle_task = false;
+
+/* Set by usb_event_cb() around a suspend: the reports are reset but keep their idle rates. */
+bool usb_report_keep_idle_rate = false;
 
 void usb_set_idle_rate(usb_fs_report_t **reports, uint8_t report_id, uint8_t idle_rate) {
     (void)report_id;
@@ -189,7 +200,15 @@ bool usb_shared_idle_timer_elapsed(usb_fs_report_t **reports, uint8_t report_id)
 }
 
 void usb_idle_task(void) {
-    if (!run_idle_task) {
+    /* The flag is taken and cleared in one step: a SET_IDLE request handled
+     * while the reports are scanned sets it again, and is not lost when the
+     * result of the scan is stored. */
+    osalSysLock();
+    bool run      = run_idle_task;
+    run_idle_task = false;
+    osalSysUnlock();
+
+    if (!run) {
         return;
     }
 
@@ -233,7 +252,11 @@ void usb_idle_task(void) {
         }
     }
 
-    run_idle_task = non_zero_idle_rate_found;
+    if (non_zero_idle_rate_found) {
+        osalSysLock();
+        run_idle_task = true;
+        osalSysUnlock();
+    }
 }
 
 bool usb_get_idle_cb(USBDriver *driver) {

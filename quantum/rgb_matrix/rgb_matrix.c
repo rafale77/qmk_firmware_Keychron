@@ -81,6 +81,7 @@ last_hit_t g_last_hit_tracker;
 static bool            suspend_state     = false;
 static uint8_t         rgb_last_enable   = UINT8_MAX;
 static uint8_t         rgb_last_effect   = UINT8_MAX;
+static uint8_t         rgb_current_effect = 0;
 static effect_params_t rgb_effect_params = {0, LED_FLAG_ALL, false, 0};
 static rgb_task_states rgb_task_state    = SYNCING;
 #if RGB_MATRIX_TIMEOUT > 0
@@ -301,14 +302,17 @@ static void rgb_task_timers(void) {
 
     // Update double buffer last hit timers
 #ifdef RGB_MATRIX_KEYREACTIVE_ENABLED
-    uint8_t count = last_hit_buffer.count;
-    for (uint8_t i = 0; i < count; ++i) {
-        if (UINT16_MAX - deltaTime < last_hit_buffer.tick[i]) {
-            last_hit_buffer.count--;
-            continue;
-        }
-        last_hit_buffer.tick[i] += deltaTime;
+    // Drop expired hits and age the rest in one pass, keeping their order.
+    uint8_t kept = 0;
+    for (uint8_t i = 0; i < last_hit_buffer.count; ++i) {
+        if (UINT16_MAX - deltaTime < last_hit_buffer.tick[i]) continue;
+        last_hit_buffer.x[kept]     = last_hit_buffer.x[i];
+        last_hit_buffer.y[kept]     = last_hit_buffer.y[i];
+        last_hit_buffer.index[kept] = last_hit_buffer.index[i];
+        last_hit_buffer.tick[kept]  = last_hit_buffer.tick[i] + deltaTime;
+        kept++;
     }
+    last_hit_buffer.count = kept;
 #endif // RGB_MATRIX_KEYREACTIVE_ENABLED
 }
 
@@ -436,15 +440,19 @@ static void rgb_task_flush(uint8_t effect) {
 void rgb_matrix_task(void) {
     rgb_task_timers();
 
-    // Ideally we would also stop sending zeros to the LED driver PWM buffers
-    // while suspended and just do a software shutdown. This is a cheap hack for now.
-    bool suspend_backlight = suspend_state ||
+    // Latch the effect once per frame, when a new frame starts, so that it cannot
+    // change between rendering and flushing (e.g. when the timeout expires mid-frame).
+    if (rgb_task_state == STARTING) {
+        // Ideally we would also stop sending zeros to the LED driver PWM buffers
+        // while suspended and just do a software shutdown. This is a cheap hack for now.
+        bool suspend_backlight = suspend_state ||
 #if RGB_MATRIX_TIMEOUT > 0
-                             last_input_activity_elapsed() > rgb_matrix_timeout ||
+                                 last_input_activity_elapsed() > rgb_matrix_timeout ||
 #endif // RGB_MATRIX_TIMEOUT > 0
-                             false;
-
-    uint8_t effect = suspend_backlight || !rgb_matrix_config.enable ? 0 : rgb_matrix_config.mode;
+                                 false;
+        rgb_current_effect = suspend_backlight || !rgb_matrix_config.enable ? 0 : rgb_matrix_config.mode;
+    }
+    uint8_t effect = rgb_current_effect;
 
     switch (rgb_task_state) {
         case STARTING:
@@ -851,6 +859,44 @@ void rgb_matrix_set_flags(led_flags_t flags) {
 
 void rgb_matrix_set_flags_noeeprom(led_flags_t flags) {
     rgb_matrix_set_flags_eeprom_helper(flags, false);
+}
+
+#ifndef RGB_MATRIX_FLAG_STEPS
+#    define RGB_MATRIX_FLAG_STEPS \
+        { LED_FLAG_ALL, LED_FLAG_KEYLIGHT | LED_FLAG_MODIFIER, LED_FLAG_UNDERGLOW, LED_FLAG_NONE }
+#endif
+static const uint8_t rgb_matrix_flag_steps[] = RGB_MATRIX_FLAG_STEPS;
+#define RGB_MATRIX_FLAG_STEPS_COUNT ARRAY_SIZE(rgb_matrix_flag_steps)
+
+// Move to the next (or, reversed, the previous) entry of RGB_MATRIX_FLAG_STEPS. Flags that
+// are not in the list go to its first entry.
+static void rgb_matrix_flags_step_helper(bool reverse, bool write_to_eeprom) {
+    led_flags_t flags = rgb_matrix_get_flags();
+    uint8_t     next  = 0;
+    for (uint8_t i = 0; i < RGB_MATRIX_FLAG_STEPS_COUNT; i++) {
+        if (rgb_matrix_flag_steps[i] == flags) {
+            if (reverse) {
+                next = (i == 0 ? RGB_MATRIX_FLAG_STEPS_COUNT : i) - 1;
+            } else {
+                next = (i + 1 == RGB_MATRIX_FLAG_STEPS_COUNT) ? 0 : i + 1;
+            }
+            break;
+        }
+    }
+    rgb_matrix_set_flags_eeprom_helper(rgb_matrix_flag_steps[next], write_to_eeprom);
+}
+
+void rgb_matrix_flags_step_noeeprom(void) {
+    rgb_matrix_flags_step_helper(false, false);
+}
+void rgb_matrix_flags_step(void) {
+    rgb_matrix_flags_step_helper(false, true);
+}
+void rgb_matrix_flags_step_reverse_noeeprom(void) {
+    rgb_matrix_flags_step_helper(true, false);
+}
+void rgb_matrix_flags_step_reverse(void) {
+    rgb_matrix_flags_step_helper(true, true);
 }
 
 #if RGB_MATRIX_TIMEOUT > 0

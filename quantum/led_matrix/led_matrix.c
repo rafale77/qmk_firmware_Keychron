@@ -78,6 +78,7 @@ last_hit_t g_last_hit_tracker;
 static bool            suspend_state     = false;
 static uint8_t         led_last_enable   = UINT8_MAX;
 static uint8_t         led_last_effect   = UINT8_MAX;
+static uint8_t         led_current_effect = 0;
 static effect_params_t led_effect_params = {0, LED_FLAG_ALL, false};
 static led_task_states led_task_state    = SYNCING;
 #if LED_MATRIX_TIMEOUT > 0
@@ -205,10 +206,10 @@ void led_matrix_handle_key_event(uint8_t row, uint8_t col, bool pressed) {
     }
 
     if (last_hit_buffer.count + led_count > LED_HITS_TO_REMEMBER) {
-        memcpy(&last_hit_buffer.x[0], &last_hit_buffer.x[led_count], LED_HITS_TO_REMEMBER - led_count);
-        memcpy(&last_hit_buffer.y[0], &last_hit_buffer.y[led_count], LED_HITS_TO_REMEMBER - led_count);
-        memcpy(&last_hit_buffer.tick[0], &last_hit_buffer.tick[led_count], (LED_HITS_TO_REMEMBER - led_count) * 2); // 16 bit
-        memcpy(&last_hit_buffer.index[0], &last_hit_buffer.index[led_count], LED_HITS_TO_REMEMBER - led_count);
+        memmove(&last_hit_buffer.x[0], &last_hit_buffer.x[led_count], LED_HITS_TO_REMEMBER - led_count);
+        memmove(&last_hit_buffer.y[0], &last_hit_buffer.y[led_count], LED_HITS_TO_REMEMBER - led_count);
+        memmove(&last_hit_buffer.tick[0], &last_hit_buffer.tick[led_count], (LED_HITS_TO_REMEMBER - led_count) * 2); // 16 bit
+        memmove(&last_hit_buffer.index[0], &last_hit_buffer.index[led_count], LED_HITS_TO_REMEMBER - led_count);
         last_hit_buffer.count = LED_HITS_TO_REMEMBER - led_count;
     }
 
@@ -256,14 +257,17 @@ static void led_task_timers(void) {
 
     // Update double buffer last hit timers
 #ifdef LED_MATRIX_KEYREACTIVE_ENABLED
-    uint8_t count = last_hit_buffer.count;
-    for (uint8_t i = 0; i < count; ++i) {
-        if (UINT16_MAX - deltaTime < last_hit_buffer.tick[i]) {
-            last_hit_buffer.count--;
-            continue;
-        }
-        last_hit_buffer.tick[i] += deltaTime;
+    // Drop expired hits and age the rest in one pass, keeping their order.
+    uint8_t kept = 0;
+    for (uint8_t i = 0; i < last_hit_buffer.count; ++i) {
+        if (UINT16_MAX - deltaTime < last_hit_buffer.tick[i]) continue;
+        last_hit_buffer.x[kept]     = last_hit_buffer.x[i];
+        last_hit_buffer.y[kept]     = last_hit_buffer.y[i];
+        last_hit_buffer.index[kept] = last_hit_buffer.index[i];
+        last_hit_buffer.tick[kept]  = last_hit_buffer.tick[i] + deltaTime;
+        kept++;
     }
+    last_hit_buffer.count = kept;
 #endif // LED_MATRIX_KEYREACTIVE_ENABLED
 }
 
@@ -376,15 +380,19 @@ static void led_task_flush(uint8_t effect) {
 void led_matrix_task(void) {
     led_task_timers();
 
-    // Ideally we would also stop sending zeros to the LED driver PWM buffers
-    // while suspended and just do a software shutdown. This is a cheap hack for now.
-    bool suspend_backlight = suspend_state ||
+    // Latch the effect once per frame, when a new frame starts, so that it cannot
+    // change between rendering and flushing (e.g. when the timeout expires mid-frame).
+    if (led_task_state == STARTING) {
+        // Ideally we would also stop sending zeros to the LED driver PWM buffers
+        // while suspended and just do a software shutdown. This is a cheap hack for now.
+        bool suspend_backlight = suspend_state ||
 #if LED_MATRIX_TIMEOUT > 0
-                             (last_input_activity_elapsed() > led_matrix_timeout) ||
+                                 (last_input_activity_elapsed() > led_matrix_timeout) ||
 #endif // LED_MATRIX_TIMEOUT > 0
-                             false;
-
-    uint8_t effect = suspend_backlight || !led_matrix_eeconfig.enable ? 0 : led_matrix_eeconfig.mode;
+                                 false;
+        led_current_effect = suspend_backlight || !led_matrix_eeconfig.enable ? 0 : led_matrix_eeconfig.mode;
+    }
+    uint8_t effect = led_current_effect;
 
     switch (led_task_state) {
         case STARTING:
@@ -722,6 +730,44 @@ void led_matrix_set_flags(led_flags_t flags) {
 
 void led_matrix_set_flags_noeeprom(led_flags_t flags) {
     led_matrix_set_flags_eeprom_helper(flags, false);
+}
+
+#ifndef LED_MATRIX_FLAG_STEPS
+#    define LED_MATRIX_FLAG_STEPS \
+        { LED_FLAG_ALL, LED_FLAG_KEYLIGHT | LED_FLAG_MODIFIER, LED_FLAG_UNDERGLOW, LED_FLAG_NONE }
+#endif
+static const uint8_t led_matrix_flag_steps[] = LED_MATRIX_FLAG_STEPS;
+#define LED_MATRIX_FLAG_STEPS_COUNT ARRAY_SIZE(led_matrix_flag_steps)
+
+// Move to the next (or, reversed, the previous) entry of LED_MATRIX_FLAG_STEPS. Flags that
+// are not in the list go to its first entry.
+static void led_matrix_flags_step_helper(bool reverse, bool write_to_eeprom) {
+    led_flags_t flags = led_matrix_get_flags();
+    uint8_t     next  = 0;
+    for (uint8_t i = 0; i < LED_MATRIX_FLAG_STEPS_COUNT; i++) {
+        if (led_matrix_flag_steps[i] == flags) {
+            if (reverse) {
+                next = (i == 0 ? LED_MATRIX_FLAG_STEPS_COUNT : i) - 1;
+            } else {
+                next = (i + 1 == LED_MATRIX_FLAG_STEPS_COUNT) ? 0 : i + 1;
+            }
+            break;
+        }
+    }
+    led_matrix_set_flags_eeprom_helper(led_matrix_flag_steps[next], write_to_eeprom);
+}
+
+void led_matrix_flags_step_noeeprom(void) {
+    led_matrix_flags_step_helper(false, false);
+}
+void led_matrix_flags_step(void) {
+    led_matrix_flags_step_helper(false, true);
+}
+void led_matrix_flags_step_reverse_noeeprom(void) {
+    led_matrix_flags_step_helper(true, false);
+}
+void led_matrix_flags_step_reverse(void) {
+    led_matrix_flags_step_helper(true, true);
 }
 
 #if LED_MATRIX_TIMEOUT > 0

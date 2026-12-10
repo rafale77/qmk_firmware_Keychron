@@ -18,13 +18,15 @@ typedef struct {
 
 typedef struct {
     usb_fs_report_t **reports;
-    const void (*get_report)(usb_fs_report_t **, uint8_t, usb_fs_report_t *);
+    const bool (*get_report)(usb_fs_report_t **, uint8_t, usb_fs_report_t *);
     const void (*set_report)(usb_fs_report_t **, const uint8_t *, size_t);
     const void (*reset_report)(usb_fs_report_t **);
     const void (*set_idle)(usb_fs_report_t **, uint8_t, uint8_t);
     const uint8_t (*get_idle)(usb_fs_report_t **, uint8_t);
     const bool (*idle_timer_elasped)(usb_fs_report_t **, uint8_t);
 } usb_report_storage_t;
+
+extern bool usb_report_keep_idle_rate;
 
 #define QMK_USB_REPORT_STROAGE_ENTRY(_report_id, _report_size) [_report_id] = &((usb_fs_report_t){.data = {[0] = _report_id}, .length = _report_size})
 
@@ -53,8 +55,8 @@ typedef struct {
 void usb_set_report(usb_fs_report_t **reports, const uint8_t *data, size_t length);
 void usb_shared_set_report(usb_fs_report_t **reports, const uint8_t *data, size_t length);
 
-void usb_get_report(usb_fs_report_t **reports, uint8_t report_id, usb_fs_report_t *report);
-void usb_shared_get_report(usb_fs_report_t **reports, uint8_t report_id, usb_fs_report_t *report);
+bool usb_get_report(usb_fs_report_t **reports, uint8_t report_id, usb_fs_report_t *report);
+bool usb_shared_get_report(usb_fs_report_t **reports, uint8_t report_id, usb_fs_report_t *report);
 
 void usb_reset_report(usb_fs_report_t **reports);
 void usb_shared_reset_report(usb_fs_report_t **reports);

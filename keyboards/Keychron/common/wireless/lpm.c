@@ -27,6 +27,9 @@
 #    include <usb_main.h>
 #endif
 #include "debounce.h"
+#ifdef DYNAMIC_DEBOUNCE_ENABLE
+#    include "keychron_debounce.h"
+#endif
 #include "wireless.h"
 #include "indicator.h"
 #include "lpm.h"
@@ -271,9 +274,11 @@ __attribute__((weak)) void lpm_wakeup(void) {
 #    endif
 #endif
 
+#ifdef DYNAMIC_DEBOUNCE_ENABLE
     /* Call debounce_free() to avoiding memory leak of debounce_counters as debounce_init()
     invoked in matrix_init() alloc new memory to debounce_counters */
     debounce_free();
+#endif
     matrix_init();
 
 #ifdef ENABLE_RGB_MATRIX_PIXEL_RAIN
