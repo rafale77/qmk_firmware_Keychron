@@ -422,9 +422,29 @@ else
     # ARM toolchain specific configuration
     TOOLCHAIN ?= arm-none-eabi-
 
-    # Toolchain specific Linker flags
-    TOOLCHAIN_LDFLAGS = -Wl,--no-wchar-size-warning \
-                        --specs=nano.specs
+    # Toolchain specific flags
+    #
+    # C library: newlib-nano by default. USE_PICOLIBC = yes selects Picolibc instead,
+    # with PICOLIBC_SPECS set to its picolibc.specs (a full path when Picolibc is
+    # installed outside the compiler). A toolchain that only has Picolibc uses it
+    # without being asked.
+    PICOLIBC_SPECS ?= picolibc.specs
+    TOOLCHAIN_LDFLAGS = -Wl,--no-wchar-size-warning
+    ifeq ($(strip $(USE_PICOLIBC)), yes)
+        ifneq ($(shell $(TOOLCHAIN)gcc --specs=$(PICOLIBC_SPECS) -E - 2>/dev/null >/dev/null </dev/null ; echo $$?),0)
+            $(call CATASTROPHIC_ERROR,Picolibc not found,USE_PICOLIBC = yes but $(TOOLCHAIN)gcc cannot use --specs=$(PICOLIBC_SPECS). Set PICOLIBC_SPECS to the full path of picolibc.specs.)
+        endif
+        PICOLIBC_SELECTED = yes
+    else ifeq ($(shell $(TOOLCHAIN)gcc --specs=nano.specs -E - 2>/dev/null >/dev/null </dev/null ; echo $$?),0)
+        TOOLCHAIN_LDFLAGS += --specs=nano.specs
+    else ifeq ($(shell $(TOOLCHAIN)gcc --specs=$(PICOLIBC_SPECS) -E - 2>/dev/null >/dev/null </dev/null ; echo $$?),0)
+        PICOLIBC_SELECTED = yes
+    endif
+    ifeq ($(PICOLIBC_SELECTED), yes)
+        TOOLCHAIN_CFLAGS = --specs=$(PICOLIBC_SPECS)
+        TOOLCHAIN_LDFLAGS += -T $(PLATFORM_COMMON_DIR)/picolibc.ld
+        OPT_DEFS += -DUSE_PICOLIBC
+    endif
 
     # MCU architecture flags
     MCUFLAGS = -mcpu=$(MCU) \
