@@ -103,18 +103,20 @@ bool process_record_kb(uint16_t keycode, keyrecord_t *record) {
 // Bytes 0-4 held the Solid FX settings before they moved to the solid_fx module;
 // the host data keeps its old position so existing pairings survive the update.
 typedef struct {
-    uint8_t unused[5];
+    uint8_t slider_mode, slider_cc, slider_channel, slider_magic; // slider function (slider.c), valid when slider_magic matches
+    uint8_t unused;
     uint8_t host, paired, magic, reserved;
 } numpad_eeprom_t;
 
 _Static_assert((EECONFIG_KB_DATA_SIZE) >= sizeof(numpad_eeprom_t), "Define EECONFIG_KB_DATA_SIZE 9 in config.h");
 
 #define HOST_DATA_MAGIC 0x5A
+#define SLIDER_DATA_MAGIC 0xA7 // above any old Solid FX fade byte (fade + 1 <= 101), so old data is never mistaken for slider data
 static uint8_t saved_host   = 1;
 static uint8_t saved_paired = 0x01; // nothing saved yet: assume host 1 is the Mac you already paired
 
 static void numpad_eeprom_save(void) {
-    numpad_eeprom_t d = {{0}, saved_host, saved_paired, HOST_DATA_MAGIC, 0};
+    numpad_eeprom_t d = {slider_cfg.mode, slider_cfg.cc, slider_cfg.channel, SLIDER_DATA_MAGIC, 0, saved_host, saved_paired, HOST_DATA_MAGIC, 0};
     eeconfig_update_kb_datablock(&d, 0, sizeof(d));
 }
 
@@ -124,6 +126,11 @@ static void numpad_eeprom_load(void) {
     if (d.magic == HOST_DATA_MAGIC) {
         saved_host   = (d.host >= 1 && d.host <= 3) ? d.host : 1;
         saved_paired = d.paired & 0x07;
+    }
+    if (d.slider_magic == SLIDER_DATA_MAGIC) {
+        slider_cfg.mode    = d.slider_mode == SLIDER_MIDI_CC ? SLIDER_MIDI_CC : SLIDER_BRIGHTNESS;
+        slider_cfg.cc      = d.slider_cc & 0x7F;
+        slider_cfg.channel = (d.slider_channel >= 1 && d.slider_channel <= 16) ? d.slider_channel : SLIDER_DEFAULT_CHANNEL;
     }
 }
 
@@ -135,6 +142,18 @@ void    numpad_save_wireless(uint8_t host, uint8_t paired_mask) {
     saved_paired = paired_mask;
     numpad_eeprom_save();
 }
+
+// ---- VIA custom values: the slider's function (slider.c), then Solid FX (module) ----
+// config.h defines SOLID_FX_NO_VIA_HANDLER so this handler runs first and passes the rest on.
+#ifdef VIA_ENABLE
+#    include "via.h"
+#    include "solid_fx.h"
+void via_custom_value_command_kb(uint8_t *data, uint8_t length) {
+    if (data[0] == id_custom_save && data[1] == id_custom_channel) numpad_eeprom_save(); // the slider settings go with Solid FX's save
+    if (slider_via_command(data, length)) return;
+    if (!solid_fx_via_command(data, length)) data[0] = id_unhandled; // not ours: let VIA's built-in channels handle it
+}
+#endif
 
 // ---- Sidelights: QMK RGB Light effects shown on the sidelight LEDs ----
 #if defined(RGB_MATRIX_ENABLE) && defined(RGBLIGHT_ENABLE)
