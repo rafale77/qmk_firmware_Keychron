@@ -118,7 +118,7 @@
     "bootloader": "wb32-dfu",
     "features": {
         "bootmagic": true,
-        "mousekey": true,
+        "mousekey": false,
         "extrakey": true,
         "nkro": true,
         "rgb_matrix": true,

@@ -44,12 +44,15 @@
             "B1"
         ]
     },
+    "build": {
+        "lto": true
+    },
     "diode_direction": "ROW2COL",
     "features": {
         "bootmagic": true,
         "extrakey": true,
         "nkro": true,
-        "mousekey": true,
+        "mousekey": false,
         "rgb_matrix": true
     },
     "rgb_matrix": {

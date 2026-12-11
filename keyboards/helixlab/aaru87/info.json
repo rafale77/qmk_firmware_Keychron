@@ -5,13 +5,16 @@
     "url": "https://helix.site",
     "processor": "at90usb646",
     "bootloader": "atmel-dfu",
+    "build": {
+        "lto": true
+    },
     "diode_direction": "COL2ROW",
     "features": {
         "bootmagic": true,
         "command": false,
         "console": false,
         "extrakey": true,
-        "mousekey": true,
+        "mousekey": false,
         "nkro": true
     }
 }
