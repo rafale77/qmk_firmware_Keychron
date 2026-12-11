@@ -116,4 +116,8 @@ user_song_list.h
 compile_commands.json
 .clangd/
 .cache/
-keyboards/helixlab/aaru87/color_trim.h
+
+# VIA(L) files that don't belong in QMK repo
+via*.json
+/keyboards/**/keymaps/via/*
+/keyboards/**/keymaps/vial/*

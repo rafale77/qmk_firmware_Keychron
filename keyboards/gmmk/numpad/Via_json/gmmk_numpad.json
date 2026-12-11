@@ -189,36 +189,6 @@
           ]
         }
       ]
-    },
-    {
-      "label": "Slider",
-      "content": [
-        {
-          "label": "Slider Function",
-          "content": [
-            {
-              "label": "Slider controls",
-              "type": "dropdown",
-              "content": ["id_slider_function", 0, 10],
-              "options": [["Backlight brightness", 0], ["MIDI control change (USB only)", 1]]
-            },
-            {
-              "showIf": "{id_slider_function} == 1",
-              "label": "MIDI CC number",
-              "type": "range",
-              "options": [0, 127],
-              "content": ["id_slider_midi_cc", 0, 11]
-            },
-            {
-              "showIf": "{id_slider_function} == 1",
-              "label": "MIDI channel",
-              "type": "range",
-              "options": [1, 16],
-              "content": ["id_slider_midi_channel", 0, 12]
-            }
-          ]
-        }
-      ]
     }
   ],
   "layouts": {
