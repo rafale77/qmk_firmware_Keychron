@@ -43,6 +43,31 @@ void housekeeping_task_boot_greeting(void) {
     }
 }
 
+#    if BOOT_GREETING_STYLE == BOOT_GREETING_RAINBOW
+// A rainbow band (red at its leading edge through violet at its trailing edge) sweeps
+// from left to right across a dark board, with soft edges. Afterwards the
+// normal effect fades in (housekeeping_task_boot_greeting).
+bool rgb_matrix_indicators_advanced_boot_greeting(uint8_t led_min, uint8_t led_max) {
+    if (!active) return true;
+    uint32_t t = timer_elapsed32(start);
+    if (t >= BOOT_GREETING_SHOW_MS) return true; // sweep done: the effect is fading in
+    const int16_t w    = BOOT_GREETING_RAINBOW_WIDTH;
+    const int16_t lead = (int16_t)(((int32_t)(224 + w) * t) / BOOT_GREETING_SHOW_MS); // band's leading edge
+    for (uint8_t i = led_min; i < led_max; i++) {
+        int16_t d = lead - (int16_t)g_led_config.point[i].x; // how far the band has run past this LED
+        if (d < 0 || d >= w) {
+            rgb_matrix_set_color(i, 0, 0, 0);
+            continue;
+        }
+        int16_t edge  = d < w - 1 - d ? d : w - 1 - d; // distance to the band's nearer edge
+        uint8_t level = edge >= w / 5 ? 255 : (uint8_t)(((int32_t)edge * 255) / (w / 5)); // soft edges, full inside
+        hsv_t   hsv   = {(uint8_t)(((int32_t)d * 213) / w), 255, (uint8_t)(((uint16_t)level * RGB_MATRIX_MAXIMUM_BRIGHTNESS) / 255)};
+        rgb_t   c     = hsv_to_rgb(hsv);
+        rgb_matrix_set_color(i, c.r, c.g, c.b);
+    }
+    return true;
+}
+#    else
 bool rgb_matrix_indicators_advanced_boot_greeting(uint8_t led_min, uint8_t led_max) {
     if (!active) return true;
     uint32_t t = timer_elapsed32(start);
@@ -65,5 +90,7 @@ bool rgb_matrix_indicators_advanced_boot_greeting(uint8_t led_min, uint8_t led_m
     }
     return true;
 }
+
+#    endif // BOOT_GREETING_STYLE
 
 #endif // BOOT_GREETING_ENABLE

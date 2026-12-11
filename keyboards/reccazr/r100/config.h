@@ -56,6 +56,8 @@
 
 /* Boot greeting ("Hi!" at power-up, boot_greeting module): 1 = on, 0 = off */
 #define BOOT_GREETING_ENABLE 1
+/* Style: BOOT_GREETING_HI ("Hi!") or BOOT_GREETING_RAINBOW (rainbow sweep, left to right) */
+#define BOOT_GREETING_STYLE BOOT_GREETING_RAINBOW
 
 /* ---------------------------------------------------------------------------
  * RGB matrix: 100 per-key WS2812 LEDs, chain row by row, left to right
