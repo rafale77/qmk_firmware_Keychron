@@ -56,3 +56,6 @@
 // Solid FX Wide, Cross and Nexus: this layout's key pitch is 45 units across but only 16 down, so shrink
 // horizontal distances (16/45 = 36%) to make them spread evenly in all directions.
 #define SOLID_FX_X_SCALE_PCT 36
+
+// The numpad has its own VIA custom values (slider function) next to Solid FX's: numpad.c routes both.
+#define SOLID_FX_NO_VIA_HANDLER
