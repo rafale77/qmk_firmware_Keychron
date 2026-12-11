@@ -15,6 +15,7 @@
  */
 
 #include <errno.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <sys/stat.h>
 #include <sys/types.h>
@@ -142,4 +143,36 @@ __attribute__((weak, noreturn)) void __assert_func(const char *file, int line, c
     (void)func;
     (void)expr;
     abort();
+}
+
+/* newlib's abort() raises SIGABRT, which pulls in its signal handling (raise,
+   signal, __sigtramp) although nothing here can catch the signal. Halt the system
+   the way ChibiOS does on a fatal error instead. Weak, so a keyboard or library can
+   still provide its own. */
+void chSysHalt(const char *reason);
+
+__attribute__((weak, noreturn)) void abort(void) {
+    chSysHalt("abort");
+    while (1) {
+    }
+}
+
+/* newlib-nano's rand() allocates its state with malloc on first use and asserts if
+   that fails, which keeps malloc, the heap code, __assert_func and abort in every
+   image (~1 KB on Cortex-M0). Picolibc's keeps its state in thread-local storage.
+   QMK only uses rand() for lighting and sound effects, so a small xorshift32
+   generator does. Weak, so a keyboard or library can still provide its own. */
+static uint32_t qmk_rand_state = 2463534242UL;
+
+__attribute__((weak)) void srand(unsigned int seed) {
+    qmk_rand_state = seed ? seed : 2463534242UL; // xorshift state must not be 0
+}
+
+__attribute__((weak)) int rand(void) {
+    uint32_t x = qmk_rand_state;
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
+    qmk_rand_state = x;
+    return (int)(x & RAND_MAX);
 }

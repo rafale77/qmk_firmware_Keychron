@@ -16,7 +16,6 @@
 
 #include "send_string.h"
 
-#include <ctype.h>
 #include <stdlib.h>
 
 #include "quantum_keycodes.h"
@@ -183,7 +182,7 @@ void send_string_with_delay_impl(char (*getter)(void *), void *arg, uint8_t inte
                 int ms     = 0;
                 ascii_code = getter(arg);
 
-                while (isdigit(ascii_code)) {
+                while (ascii_code >= '0' && ascii_code <= '9') { // not isdigit(): newlib's needs a 257-byte table
                     ms *= 10;
                     ms += ascii_code - '0';
                     ascii_code = getter(arg);
