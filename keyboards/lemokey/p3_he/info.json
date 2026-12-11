@@ -46,8 +46,6 @@
             "pixel_rain": true,
             "rainbow_beacon": true,
             "rainbow_moving_chevron": true,
-            "solid_reactive_simple": true,
-            "splash": true,
             "typing_heatmap": true
         }
     },

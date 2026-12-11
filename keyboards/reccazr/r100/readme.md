@@ -14,12 +14,12 @@ A compact-96% layout walnut mechanical keyboard with North facing per-key RGB, t
 | Use it wired | Plug in the USB cable. It switches to USB on its own, whatever the switch position |
 | Use Bluetooth | Unplug the cable and slide the switch to **BT** |
 | Use the 2.4 GHz dongle | Unplug the cable and slide the switch to **2.4G** |
-| Pick Bluetooth device 1, 2 or 3 | Switch on BT, press **Fn + Q**, **W** or **E** |
-| Pair a new Bluetooth device | Switch on BT, hold **Fn + Q**, **W** or **E** for 3 seconds |
-| Pair the 2.4 GHz dongle | Switch on 2.4G, hold **Fn + R** for 3 seconds |
-| Check the battery | Hold **Fn + B** |
+| Pick Bluetooth device 1, 2 or 3 | Switch on BT, hold **Fn + Q**, **W** or **E** for 1.5 seconds |
+| Pair a new Bluetooth device | Switch on BT, hold **Fn + Q**, **W** or **E** for about 5 seconds (1.5 s to pick the device, then 3 s more) |
+| Pair the 2.4 GHz dongle | Switch on 2.4G, hold **Fn + R** for about 5 seconds |
+| Check the battery | Hold **Fn + B** (shows after 1.5 seconds, while held) |
 | Turn the lighting on or off | **Fn + Enter** |
-| Turn the two status LEDs on or off | **Fn + L** |
+| Turn the two status LEDs on or off | Hold **Fn + L** for 1.5 seconds |
 | Wake the keyboard | Press any key |
 
 ## Connection modes
@@ -42,12 +42,12 @@ A compact-96% layout walnut mechanical keyboard with North facing per-key RGB, t
 ### Bluetooth
 
 * Three devices can be paired, one per channel. They appear as **R100-1**, **R100-2** and **R100-3**.
-* **Fn + Q / W / E** selects channel 1 / 2 / 3. Holding the key for 3 seconds puts that channel into pairing mode. Then pick the keyboard in your computer's Bluetooth settings.
+* Holding **Fn + Q / W / E** for 1.5 seconds selects channel 1 / 2 / 3. Keep holding for 3 more seconds to put that channel into pairing mode, then pick the keyboard in your computer's Bluetooth settings.
 * These keys only work with the switch on BT and no USB connection.
 
 ### 2.4 GHz dongle
 
-* With the switch on 2.4G, hold **Fn + R** for 3 seconds, then plug in the dongle (or keep it plugged in) to pair.
+* With the switch on 2.4G, hold **Fn + R** for about 5 seconds (1.5 s, then 3 s more), then plug in the dongle (or keep it plugged in) to pair.
 * This key only works with the switch on 2.4G and no USB connection.
 
 ## Special keys
@@ -56,24 +56,24 @@ A compact-96% layout walnut mechanical keyboard with North facing per-key RGB, t
 
 * The top-right keys are **Home, Page Up, Page Down, End, Print Screen, Pause**.
 * The key in the Num Lock position sends **Delete**. **Fn** + that key toggles Num Lock.
-* **Fn + Left Ctrl** switches between the Windows and macOS layouts; the choice is remembered. On macOS, Alt and Command are swapped to match a Mac keyboard, and the F-row sends media keys (see below).
+* Holding **Fn + Left Ctrl** for 1.5 seconds switches between the Windows and macOS layouts; the choice is remembered. On macOS, Alt and Command are swapped to match a Mac keyboard, and the F-row sends media keys (see below).
 
 ### Fn combinations
 
-The **Fn** key is the one to the right of the right Alt.
+The **Fn** key is the one to the right of the right Alt. Combinations marked "hold 1.5 s" are the built-in functions described [below](#built-in-functions-that-survive-via-changes): a short press does nothing.
 
 | Fn + | Function |
 |---|---|
-| **Q / W / E** | Bluetooth channel 1 / 2 / 3 (hold 3 s to pair) |
-| **R** | Hold 3 s to pair the 2.4 GHz dongle |
-| **Left Ctrl** | Toggle Windows / macOS mode |
-| **Left Win** | Windows key lock (Windows mode only) |
-| **B** | Battery level, while held |
-| **N** | Toggle 6-key / all-key rollover (NKRO; all-key is the default) |
-| **L** | Status LEDs on/off |
+| **Q / W / E** | Bluetooth channel 1 / 2 / 3 (hold 1.5 s; keep holding 3 s more to pair) |
+| **R** | Pair the 2.4 GHz dongle (hold 1.5 s, then 3 s more) |
+| **Left Ctrl** | Toggle Windows / macOS mode (hold 1.5 s) |
+| **Left Win** | Windows key lock, Windows mode only (hold 1.5 s) |
+| **B** | Battery level (hold 1.5 s; shows while held) |
+| **N** | Toggle 6-key / all-key rollover (NKRO; all-key is the default) (hold 1.5 s) |
+| **L** | Status LEDs on/off (hold 1.5 s) |
 | **Home** | Insert |
 | **Num Lock position key** | Num Lock |
-| **Backspace** (hold) | Reset all settings to default |
+| **Backspace** | Reset all settings to default (hold 1.5 s, then 3 s more) |
 | **Enter** | Lighting on/off |
 | **\\** | Next lighting effect |
 | **; / '** | Colour (hue) down / up |
@@ -100,9 +100,12 @@ The **Fn** key is the one to the right of the right Alt.
 
 ### Built-in functions that survive VIA changes
 
-If you reassign keys in VIA, the system functions are still available: **hold Fn + the key for 2 seconds** and the built-in function runs, whatever VIA has assigned to that key. With the default layout they work straight away, without the 2-second hold.
+These system functions are tied to the physical keys, so they keep working whatever you assign in VIA: **hold Fn, then hold the key for 1.5 seconds**, and the built-in function runs.
 
-| Fn + (hold 2 s) | Function |
+* While Fn is held, these keys type nothing. Letting go before 1.5 seconds cancels without doing anything.
+* Other Fn combinations (lighting, media keys, Insert and so on) work as usual with a short press.
+
+| Fn + (hold 1.5 s) | Function |
 |---|---|
 | Q / W / E | Bluetooth channel 1 / 2 / 3 (keep holding 3 s more to pair) |
 | R | 2.4 GHz pairing (keep holding 3 s more) |
@@ -113,7 +116,7 @@ If you reassign keys in VIA, the system functions are still available: **hold Fn
 | L | Status LEDs on/off |
 | Backspace | Settings reset (keep holding 3 s more) |
 
-This works with the physical **Fn** key even if you reassign the Fn key itself in VIA.
+This works with the physical **Fn** key even if you reassign the Fn key itself in VIA. If you give it a layer key or a modifier, it works as usual while held. If you give it a key that types something, that key is sent when you release Fn, as long as you did not start one of these combinations.
 
 ## LED codes
 

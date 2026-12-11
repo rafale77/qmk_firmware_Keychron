@@ -160,80 +160,68 @@
                   31
                 ],
                 [
-                  "typing_heatmap",
+                  "digital_rain",
                   32
                 ],
                 [
-                  "digital_rain",
+                  "starlight_smooth",
                   33
                 ],
                 [
-                  "solid_reactive_simple",
+                  "starlight",
                   34
                 ],
                 [
-                  "solid_reactive",
+                  "starlight_dual_sat",
                   35
                 ],
                 [
-                  "splash",
+                  "starlight_dual_hue",
                   36
                 ],
                 [
-                  "multisplash",
+                  "riverflow",
                   37
                 ],
                 [
-                  "starlight_smooth",
+                  "solid_fx_simple",
                   38
                 ],
                 [
-                  "starlight",
+                  "solid_fx_splash",
                   39
                 ],
                 [
-                  "starlight_dual_sat",
+                  "solid_fx_multisplash",
                   40
                 ],
                 [
-                  "starlight_dual_hue",
+                  "solid_fx_wide",
                   41
                 ],
                 [
-                  "riverflow",
+                  "solid_fx_multiwide",
                   42
                 ],
                 [
-                  "solid_fx_splash",
+                  "solid_fx_cross",
                   43
                 ],
                 [
-                  "solid_fx_multisplash",
+                  "solid_fx_multicross",
                   44
                 ],
                 [
-                  "solid_fx_wide",
+                  "solid_fx_nexus",
                   45
                 ],
                 [
-                  "solid_fx_multiwide",
+                  "solid_fx_multinexus",
                   46
                 ],
                 [
-                  "solid_fx_cross",
+                  "solid_fx_heatmap",
                   47
-                ],
-                [
-                  "solid_fx_multicross",
-                  48
-                ],
-                [
-                  "solid_fx_nexus",
-                  49
-                ],
-                [
-                  "solid_fx_multinexus",
-                  50
                 ]
               ]
             },
@@ -262,7 +250,7 @@
               ]
             },
             {
-              "showIf": "{id_qmk_rgb_matrix_effect} >= 43 && {id_qmk_rgb_matrix_effect} <= 50",
+              "showIf": "{id_qmk_rgb_matrix_effect} >= 38 && {id_qmk_rgb_matrix_effect} <= 47",
               "label": "Solid FX Color",
               "type": "color",
               "content": [
@@ -272,7 +260,7 @@
               ]
             },
             {
-              "showIf": "{id_qmk_rgb_matrix_effect} >= 43 && {id_qmk_rgb_matrix_effect} <= 50",
+              "showIf": "{id_qmk_rgb_matrix_effect} >= 38 && {id_qmk_rgb_matrix_effect} <= 47",
               "label": "Solid FX Brightness",
               "type": "range",
               "options": [
@@ -286,7 +274,7 @@
               ]
             },
             {
-              "showIf": "{id_qmk_rgb_matrix_effect} >= 43 && {id_qmk_rgb_matrix_effect} <= 50",
+              "showIf": "{id_qmk_rgb_matrix_effect} >= 38 && {id_qmk_rgb_matrix_effect} <= 46",
               "label": "Solid FX Fade (%)",
               "type": "range",
               "options": [
@@ -297,6 +285,30 @@
                 "id_solid_fx_fade",
                 0,
                 3
+              ]
+            },
+            {
+              "showIf": "{id_qmk_rgb_matrix_effect} >= 38 && {id_qmk_rgb_matrix_effect} <= 47",
+              "label": "Solid FX Hue Travel",
+              "type": "range",
+              "options": [
+                0,
+                255
+              ],
+              "content": [
+                "id_solid_fx_hue_travel",
+                0,
+                4
+              ]
+            },
+            {
+              "showIf": "{id_qmk_rgb_matrix_effect} >= 45 && {id_qmk_rgb_matrix_effect} <= 46",
+              "label": "Solid FX Nexus Row Tint",
+              "type": "toggle",
+              "content": [
+                "id_solid_fx_nexus_tint",
+                0,
+                5
               ]
             }
           ]

@@ -18,6 +18,8 @@
 
 #include "keyboard_common.h"
 #include "r100.h"
+#include "physical_chords.h"
+#include "boot_greeting.h"
 
 // Matrix positions that have a key (bit = column, see keyboard.json); the
 // rest are ignored (MATRIX_MASKED in config.h)
@@ -31,8 +33,6 @@ const matrix_row_t matrix_mask[MATRIX_ROWS] = {
     0b1111111111111111,
 };
 
-static bool process_record_kb_inner(uint16_t keycode, keyrecord_t *record);
-static void fn_hold_task(void);
 _Static_assert(R100_STATUS_TOG == QMK_RGB_TOGGLE + 1, "R100_STATUS_TOG must follow the rdmctmzt_common keycodes (VIA custom keycode #16)");
 
 // Battery level display: number row 1 .. = (12 LEDs)
@@ -208,7 +208,6 @@ void rdmctmzt_sleep_kb(void) {
 
 void housekeeping_task_kb(void) {
     kb_housekeeping_task();
-    fn_hold_task();
     status_leds_task();
     housekeeping_task_user();
 }
@@ -231,28 +230,13 @@ void keyboard_post_init_kb(void) {
 }
 
 // ============================================================================
-// Fixed Fn functions (hold 2 s)
-// System functions are bound to PHYSICAL key positions on the Fn layers, so
-// they survive any VIA remapping:
-//   - a normal press does whatever VIA has assigned to that key;
-//   - holding Fn+key for 2 s always triggers the built-in function.
-// If VIA still has the built-in function on that key (the default), it works
-// immediately as usual and the 2 s hold adds nothing.
-// Functions that already use a hold (pairing, settings reset) count their own
-// hold from the moment the function triggers.
+// Fixed Fn functions (physical_chords module, see config.h)
+// Hold the physical Fn key, then hold one of these keys for 1.5 s: the built-in
+// function runs, whatever VIA has assigned to the keys (or to Fn itself). These
+// keys type nothing while Fn is held. Functions that use a hold of their own
+// (pairing, settings reset) count it from the moment the function runs.
 // ============================================================================
-#define FN_FIXED_HOLD_MS 2000
-// Physical Fn key (right of the right Alt)
-#define FN_KEY_ROW 5
-#define FN_KEY_COL 10
-
-typedef struct {
-    uint8_t  row;
-    uint8_t  col;
-    uint16_t keycode;
-} fn_fixed_t;
-
-static const fn_fixed_t fn_fixed[] = {
+const physical_chord_t physical_chords[] = {
     {2, 1, MD_BLE1},         // Fn+Q  BT channel 1 (switch on BT; keep holding 3 s more: pair)
     {2, 2, MD_BLE2},         // Fn+W  Bluetooth 2
     {2, 3, MD_BLE3},         // Fn+E  Bluetooth 3
@@ -264,81 +248,18 @@ static const fn_fixed_t fn_fixed[] = {
     {3, 9, R100_STATUS_TOG}, // Fn+L  status LEDs on/off
     {1, 13, EE_CLR},         // Fn+Backspace  settings reset (keep holding 3 s more)
 };
+const uint8_t physical_chords_count = ARRAY_SIZE(physical_chords);
 
-static struct {
-    bool        pending; // a fixed-function key is held, timer running
-    bool        fired;   // the built-in function has been triggered
-    uint16_t    keycode; // built-in function
-    uint16_t    timer;
-    keyrecord_t record;  // copy of the press, replayed for the function
-} fn_hold;
-
-static uint16_t fn_fixed_lookup(uint8_t row, uint8_t col) {
-    for (uint8_t i = 0; i < ARRAY_SIZE(fn_fixed); i++) {
-        if (fn_fixed[i].row == row && fn_fixed[i].col == col) {
-            return fn_fixed[i].keycode;
-        }
-    }
-    return KC_NO;
-}
-
-static void fn_hold_track(uint16_t via_keycode, keyrecord_t *record) {
-    uint8_t row = record->event.key.row;
-    uint8_t col = record->event.key.col;
-    if (row >= MATRIX_ROWS || col >= MATRIX_COLS) {
-        return; // encoder / combo events
-    }
-    if (record->event.pressed) {
-        // Fn is "held" when the physical Fn key (matrix 5,10) is down, whatever
-        // VIA assigned to it, or when a Fn layer (2/3) is active
-        if (!(matrix_is_on(FN_KEY_ROW, FN_KEY_COL) || layer_state_is(2) || layer_state_is(3))) {
-            return;
-        }
-        if (row == FN_KEY_ROW && col == FN_KEY_COL) {
-            return;
-        }
-        uint16_t kc = fn_fixed_lookup(row, col);
-        if (kc == KC_NO || kc == via_keycode) {
-            return; // not a fixed position, or VIA kept the built-in function
-        }
-        if (fn_hold.pending && fn_hold.fired) {
-            return; // one at a time
-        }
-        fn_hold.pending = true;
-        fn_hold.fired   = false;
-        fn_hold.keycode = kc;
-        fn_hold.timer   = timer_read();
-        fn_hold.record  = *record;
-        return;
-    }
-    if (fn_hold.pending && fn_hold.record.event.key.row == row && fn_hold.record.event.key.col == col) {
-        if (fn_hold.fired) {
-            keyrecord_t rel     = fn_hold.record;
-            rel.event.pressed   = false;
-            rel.event.time      = timer_read();
-            process_record_kb_inner(fn_hold.keycode, &rel);
-        }
-        fn_hold.pending = false;
-        fn_hold.fired   = false;
-    }
-}
-
-static void fn_hold_task(void) {
-    if (fn_hold.pending && !fn_hold.fired && timer_elapsed(fn_hold.timer) >= FN_FIXED_HOLD_MS) {
-        fn_hold.fired                = true;
-        keyrecord_t press            = fn_hold.record;
-        press.event.pressed          = true;
-        press.event.time             = timer_read();
-        process_record_kb_inner(fn_hold.keycode, &press);
-    }
-}
+// Boot greeting (boot_greeting module): "Hi!" across the letter keys at power-up.
+//   H: 4 6 / R T Y / F H / V N    i: 8 / K / ,    !: 0 / P / /
+const boot_greeting_key_t boot_greeting_keys[] = {
+    {1, 4}, {1, 6}, {2, 4}, {2, 5}, {2, 6}, {3, 4}, {3, 6}, {4, 5}, {4, 7}, // H
+    {1, 8}, {3, 8}, {4, 9},                                                // i
+    {1, 10}, {2, 10}, {4, 11},                                              // !
+};
+const uint8_t boot_greeting_keys_count = ARRAY_SIZE(boot_greeting_keys);
 
 bool process_record_kb(uint16_t keycode, keyrecord_t *record) {
-    fn_hold_track(keycode, record);
-    return process_record_kb_inner(keycode, record);
-}
-
-static bool process_record_kb_inner(uint16_t keycode, keyrecord_t *record) {
     if (keycode == R100_STATUS_TOG) {
         if (record->event.pressed) {
             status_leds_cfg ^= 0x01;

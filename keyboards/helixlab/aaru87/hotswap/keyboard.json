@@ -1,5 +1,5 @@
 {
-    "modules": ["rafale77/solid_fx"],
+    "modules": ["rafale77/solid_fx", "rafale77/boot_greeting"],
     "features": {
         "rgb_matrix": true,
         "rgblight": true
@@ -36,12 +36,7 @@
             "jellybean_raindrops": true,
             "hue_breathing": true,
             "hue_pendulum": true,
-            "hue_wave": true,
-            "typing_heatmap": true,
-            "solid_reactive_simple": true,
-            "solid_reactive": true,
-            "splash": true,
-            "multisplash": true
+            "hue_wave": true
         },
         "default": {
             "animation": "community_module_solid_fx_multisplash",

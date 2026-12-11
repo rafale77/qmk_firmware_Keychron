@@ -18,6 +18,12 @@
 #pragma once
 
 #define EECONFIG_KB_DATA_SIZE 9
+
+/* Host switching chords (physical_chords module): trigger = Num Lock position.
+ * Table in numpad.c. */
+#define PHYSICAL_CHORDS_TRIGGER_ROW 0
+#define PHYSICAL_CHORDS_TRIGGER_COL 0
+#define PHYSICAL_CHORDS_HOLD_MS 1500
 #define SLIDER_PIN B0
 #define MIDI_ADVANCED
 

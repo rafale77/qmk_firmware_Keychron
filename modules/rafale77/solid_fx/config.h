@@ -12,5 +12,10 @@
 #    define RGB_MATRIX_KEYPRESSES
 #endif
 
-// Saved settings: hue, sat, val, fade % (module datablock, API 1.1.3).
-#define EECONFIG_MODULE_SOLID_FX_DATA_SIZE 4
+// Heatmap keeps its heat per key in QMK's RGB frame buffer (MATRIX_ROWS x MATRIX_COLS bytes).
+#ifndef RGB_MATRIX_FRAMEBUFFER_EFFECTS
+#    define RGB_MATRIX_FRAMEBUFFER_EFFECTS
+#endif
+
+// Saved settings: hue, sat, val, fade %, hue travel, flags (module datablock, API 1.1.3).
+#define EECONFIG_MODULE_SOLID_FX_DATA_SIZE 6

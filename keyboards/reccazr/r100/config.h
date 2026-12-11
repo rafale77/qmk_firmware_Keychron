@@ -48,6 +48,15 @@
 #define EECONFIG_KB_DATA_SIZE 1
 #define TRANSIENT_EEPROM_SIZE 4096
 
+/* Fixed Fn functions (physical_chords module): the physical Fn key, right of
+ * the right Alt. Table of functions in r100.c. */
+#define PHYSICAL_CHORDS_TRIGGER_ROW 5
+#define PHYSICAL_CHORDS_TRIGGER_COL 10
+#define PHYSICAL_CHORDS_HOLD_MS 1500
+
+/* Boot greeting ("Hi!" at power-up, boot_greeting module): 1 = on, 0 = off */
+#define BOOT_GREETING_ENABLE 1
+
 /* ---------------------------------------------------------------------------
  * RGB matrix: 100 per-key WS2812 LEDs, chain row by row, left to right
  * (verified on hardware).

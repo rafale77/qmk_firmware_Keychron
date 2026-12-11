@@ -25,6 +25,8 @@
 #define SOLID_FX_NO_CROSS
 #define SOLID_FX_NO_MULTICROSS
 #define SOLID_FX_NO_NEXUS
+/* Keychron Mix RGB relies on stock Typing Heatmap, so it stays and Solid FX Heatmap is left out */
+#define SOLID_FX_NO_HEATMAP
 /* External EEPROM Configuration*/
 #define I2C_DRIVER I2CD3
 #define I2C1_SCL_PIN A8

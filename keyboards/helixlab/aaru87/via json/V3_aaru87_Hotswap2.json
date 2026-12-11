@@ -49,11 +49,7 @@
                   "Hue Breathing",
                   "Hue Pendulum",
                   "Hue Wave",
-                  "(Reactive) Heatmap",
-                  "(Reactive) Simple",
-                  "(Reactive) Reactive",
-                  "(Reactive) Splash",
-                  "(Reactive) MultiSplash",
+                  "(Solid FX) Simple",
                   "(Solid FX) Splash",
                   "(Solid FX) MultiSplash",
                   "(Solid FX) Wide",
@@ -62,6 +58,7 @@
                   "(Solid FX) MultiCross",
                   "(Solid FX) Nexus",
                   "(Solid FX) MultiNexus",
+                  "(Solid FX) Heatmap",
                   "Indicator Only"
                 ]
               },
@@ -82,21 +79,34 @@
                 "label": "Solid FX Color",
                 "type": "color",
                 "content": ["id_solid_fx_color", 0, 1],
-                "showIf": "{id_qmk_rgb_matrix_effect} >= 33 && {id_qmk_rgb_matrix_effect} <= 40"
+                "showIf": "{id_qmk_rgb_matrix_effect} >= 28 && {id_qmk_rgb_matrix_effect} <= 37"
               },
               {
                 "label": "Solid FX Brightness",
                 "type": "range",
                 "options": [0, 255],
                 "content": ["id_solid_fx_brightness", 0, 2],
-                "showIf": "{id_qmk_rgb_matrix_effect} >= 33 && {id_qmk_rgb_matrix_effect} <= 40"
+                "showIf": "{id_qmk_rgb_matrix_effect} >= 28 && {id_qmk_rgb_matrix_effect} <= 37"
               },
               {
                 "label": "Solid FX Fade (%)",
                 "type": "range",
                 "options": [0, 100],
                 "content": ["id_solid_fx_fade", 0, 3],
-                "showIf": "{id_qmk_rgb_matrix_effect} >= 33 && {id_qmk_rgb_matrix_effect} <= 40"
+                "showIf": "{id_qmk_rgb_matrix_effect} >= 28 && {id_qmk_rgb_matrix_effect} <= 36"
+              },
+              {
+                "label": "Solid FX Hue Travel",
+                "type": "range",
+                "options": [0, 255],
+                "content": ["id_solid_fx_hue_travel", 0, 4],
+                "showIf": "{id_qmk_rgb_matrix_effect} >= 28 && {id_qmk_rgb_matrix_effect} <= 37"
+              },
+              {
+                "label": "Solid FX Nexus Row Tint",
+                "type": "toggle",
+                "content": ["id_solid_fx_nexus_tint", 0, 5],
+                "showIf": "{id_qmk_rgb_matrix_effect} >= 35 && {id_qmk_rgb_matrix_effect} <= 36"
               }
             ]
           }

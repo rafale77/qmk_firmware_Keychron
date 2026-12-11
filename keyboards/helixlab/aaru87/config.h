@@ -17,6 +17,9 @@
 #    define IS31FL3733_CS_PULLDOWN IS31FL3733_PDR_8K_OHM
 #endif
 
+/* Boot greeting ("Hi!" at power-up, boot_greeting module): 1 = on, 0 = off */
+#define BOOT_GREETING_ENABLE 1
+
 // Correct colors for strange strong blue on Aaru. Orange
 #define SOLID_FX_HUE_DEG 24    // animation color hue, 0-360 (60 = yellow) 34 before white balance 23 after
 #define SOLID_FX_SAT_PCT 100   // 0-100

@@ -20,6 +20,7 @@
 #include "battery.h"
 #include "slider.h"
 #include "hostkeys.h"
+#include "physical_chords.h"
 
 #ifdef RGB_MATRIX_ENABLE
 
@@ -77,8 +78,24 @@ void keyboard_pre_init_kb(void) {
 }
 #    endif
 
+// Host switching and pairing (physical_chords module): hold Num Lock, then hold
+// 1 / 2 / 3 / + for 1.5 s. Matrix positions, so VIA changes cannot affect them.
+const physical_chord_t physical_chords[] = {
+    {3, 0, HK_HOST_1}, // Num Lock + 1: host 1
+    {3, 1, HK_HOST_2}, // Num Lock + 2: host 2
+    {3, 2, HK_HOST_3}, // Num Lock + 3: host 3
+    {1, 3, HK_PAIR},   // Num Lock + +: pair the current host slot
+};
+const uint8_t physical_chords_count = ARRAY_SIZE(physical_chords);
+
+// Runs before the chord module, so keys it swallows still wake the radio
+bool pre_process_record_kb(uint16_t keycode, keyrecord_t *record) {
+    if (record->event.pressed) wireless_wake(); // any key wakes a sleeping radio
+    return pre_process_record_user(keycode, record);
+}
+
 bool process_record_kb(uint16_t keycode, keyrecord_t *record) {
-    if (!hostkeys_process(record)) return false;
+    if (!hostkeys_process(keycode, record)) return false;
     return process_record_user(keycode, record);
 }
 

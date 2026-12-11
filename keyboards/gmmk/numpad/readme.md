@@ -24,14 +24,15 @@ The radio module identifies itself as `ITON Bluetooth HID Adapter A01`. The firm
 
 | What you want | What to do |
 |---|---|
-| Switch to host 1, 2 or 3 | Hold **Num Lock** and **1**, **2** or **3** for 3 seconds |
-| Pair a new device on the current host slot | Hold **Num Lock** and **+** for 3 seconds |
+| Switch to host 1, 2 or 3 | Hold **Num Lock**, then hold **1**, **2** or **3** for 1.5 seconds |
+| Pair a new device on the current host slot | Hold **Num Lock**, then hold **+** for 1.5 seconds |
 | Use Bluetooth | Unplug USB and slide the Off/BT switch to **BT** |
 | Wake the numpad after it went to sleep | Press any key |
 
-These key combinations are fixed in the firmware. They use matrix positions, not keycodes, so VIA cannot reassign them and reassigning those keys in VIA does not affect them.
+These key combinations are fixed in the firmware (`rafale77/physical_chords` module). They use matrix positions, not keycodes, so reassigning those keys in VIA does not affect them.
 
-A plain tap of Num Lock still works. It is delayed until the key is released, because the firmware has to wait and see whether you are starting a combination.
+* While Num Lock is held, 1, 2, 3 and + type nothing. Letting go before 1.5 seconds cancels without doing anything.
+* A plain tap of Num Lock still works. It is sent when the key is released, because the firmware has to wait and see whether you are starting a combination. If VIA puts a layer key or a modifier on that position (the default keymap has `MO(1)`), it works as usual while held.
 
 ## Where do key presses go?
 
@@ -55,7 +56,7 @@ Each host slot (1, 2, 3) is a separate pairing inside the radio module. The modu
    - If that slot has been paired before, it asks the module to reconnect to that host.
    - If it was never paired, the numpad becomes discoverable.
 
-### Switching host (Num Lock + 1, 2 or 3 held for 3 s)
+### Switching host (Num Lock + 1, 2 or 3 held for 1.5 s)
 
 1. The host's number key flashes white for 1 second.
 2. If a host is connected, it is disconnected, and the firmware waits for the module to confirm.
@@ -67,7 +68,7 @@ Each host slot (1, 2, 3) is a separate pairing inside the radio module. The modu
    - Connected: the key flashes green for 1 second. The slot is recorded as paired. Normal operation resumes.
    - Not connected after 15 s: the key flashes red for 1 second and the radio goes into deep sleep to save the battery.
 
-### Pairing (Num Lock + + held for 3 s)
+### Pairing (Num Lock + + held for 1.5 s)
 
 Works on whichever slot is current, paired or not, and is the way to pair a new device or re-pair a slot.
 
@@ -100,7 +101,7 @@ The host indicator uses the number key (1, 2 or 3) of the current slot. It is dr
 
 | Situation | Host key LED |
 |---|---|
-| Host selected (the combination was held for 3 s) | White, 1 s |
+| Host selected (the combination was held for 1.5 s) | White, 1 s |
 | Discoverable / pairing | Green blinking, 0.5 s on, 0.5 s off |
 | Reconnecting to a paired host | Blue blinking, 1 s on, 1 s off |
 | Connected | Green, 1 s |

@@ -1,6 +1,16 @@
 // Copyright 2022 luantty2 (@luantty2)
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include QMK_KEYBOARD_H
+#include "boot_greeting.h"
+
+// Boot greeting (boot_greeting module): "Hi!" across the letter keys at power-up.
+//   H: 4 6 / R T Y / F H / V N    i: 8 / K / ,    !: 0 / P / /
+const boot_greeting_key_t boot_greeting_keys[] = {
+    {1, 4}, {1, 6}, {2, 4}, {2, 5}, {2, 6}, {3, 4}, {3, 6}, {4, 4}, {4, 6}, // H
+    {1, 8}, {3, 8}, {4, 8},                                                 // i
+    {1, 10}, {2, 10}, {4, 10},                                              // !
+};
+const uint8_t boot_greeting_keys_count = ARRAY_SIZE(boot_greeting_keys);
 
 #ifdef RGB_MATRIX_ENABLE
 #    include "color_trim.h"
@@ -31,7 +41,10 @@ void is31fl3733_trim_color(int index, uint8_t *r, uint8_t *g, uint8_t *b) {
 #    include "rgb_matrix_effects_custom.h"
 #endif
 
-#ifdef RGB_MATRIX_ENABLE
+// The original boot fade-in, used only when the boot greeting is switched off
+// (BOOT_GREETING_ENABLE 0 in config.h); the greeting does its own fade.
+#if defined(RGB_MATRIX_ENABLE) && !BOOT_GREETING_ENABLE
+#    define AARU87_BOOT_FADE_IN
 extern bool fade_completed;
 #endif
 
@@ -40,23 +53,23 @@ void keyboard_post_init_kb(void) {
     debug_matrix   = false;
     debug_keyboard = false;
     debug_mouse    = false;
-#ifdef RGB_MATRIX_ENABLE
+#ifdef AARU87_BOOT_FADE_IN
     rgb_matrix_set_target_val();
 #endif
     wait_ms(100);
     keyboard_post_init_user();
 }
 
+#ifdef AARU87_BOOT_FADE_IN
 void matrix_scan_kb(void) {
-#ifdef RGB_MATRIX_ENABLE
     if (!fade_completed) {
         if (rgb_matrix_fade_in()) {
             fade_completed = true;
         }
     }
-#endif
     matrix_scan_user();
 }
+#endif
 
 #ifdef RGB_MATRIX_ENABLE
 const is31fl3733_led_t PROGMEM g_is31fl3733_leds[IS31FL3733_LED_COUNT] = {

@@ -68,21 +68,21 @@ order this firmware actually compiles. If you change
 | 2 | Windows Fn (`MO(2)`) |
 | 3 | macOS Fn (`MO(3)`) |
 
-Fn layer: `Fn+Q/W/E` Bluetooth channel 1/2/3 (switch on BT; hold ~3 s to
-pair), `Fn+R` held ~3 s pairs the 2.4G dongle (switch on 2.4G),
-`Fn+B` battery level on the number row, `Fn+N` 6KRO/NKRO, `Fn+LGui` Win lock,
-`Fn+LCtrl` Mac/Win toggle, `Fn+L` status LEDs on/off, `Fn+Backspace` (hold) EEPROM reset, `Fn+Home`
-Insert, `Fn+arrows` brightness/speed, `Fn+[ ] \ ; ' Enter`
+Fn layer: `Fn+Home` Insert, `Fn+arrows` brightness/speed, `Fn+[ ] \ ; ' Enter`
 saturation, effect, hue, RGB toggle.
 
 ### Fixed Fn functions (survive VIA remapping)
 
-These system functions are tied to the physical key, not to what VIA
-stores. A normal Fn+key press does whatever VIA assigns; **holding Fn+key
-for 2 s** always triggers the built-in function. With the default keymap
-the Fn layer already has them, so they also work immediately.
+Handled by the `rafale77/physical_chords` community module
+(`modules/rafale77/physical_chords`): trigger = matrix 5,10 (the physical Fn
+key), hold time 1.5 s, table `physical_chords[]` in `r100.c`. While the
+trigger is held, these keys are swallowed; held 1.5 s, the function's
+keycode is passed to `process_record_kb` (press, then release when the key
+is let go). Released earlier, nothing happens. The trigger itself passes
+through when VIA gives it a layer key or modifier (default `MO(2)`/`MO(3)`),
+otherwise it is sent as a tap on release if no chord key was pressed.
 
-| Fn + | Function |
+| Fn + (hold 1.5 s) | Function |
 |------|----------|
 | Q / W / E | Bluetooth channel 1 / 2 / 3, switch on BT (keep holding 3 s more to pair) |
 | R | 2.4 GHz pairing, switch on 2.4G (keep holding 3 s more) |
@@ -93,9 +93,7 @@ the Fn layer already has them, so they also work immediately.
 | L | status LEDs on/off |
 | Backspace | settings reset (keep holding 3 s more) |
 
-"Fn held" means the physical Fn key (matrix 5,10) is down, whatever VIA
-assigned to it, or a Fn layer (2/3) is active, so this also survives
-remapping or moving the Fn key.
+"Fn held" means the physical Fn key is down, whatever VIA assigned to it.
 
 Top-right keys: `Home PgUp PgDn End PrtSc Pause`; `Fn+Home` = Insert.
 The Num Lock key sends Delete; `Fn`+that key toggles Num Lock.
