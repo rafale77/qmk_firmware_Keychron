@@ -119,6 +119,8 @@
     "features": {
         "bootmagic": true,
         "mousekey": false,
+        "grave_esc": false,
+        "space_cadet": false,
         "extrakey": true,
         "nkro": true,
         "rgb_matrix": true,

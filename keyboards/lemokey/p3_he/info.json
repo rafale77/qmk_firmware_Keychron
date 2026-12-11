@@ -13,6 +13,8 @@
         "bootmagic": true,
         "extrakey": true,
         "mousekey": true,
+        "grave_esc": false,
+        "space_cadet": false,
         "nkro": true,
         "rgb_matrix": true,
         "raw": true,

@@ -53,6 +53,8 @@
         "extrakey": true,
         "nkro": true,
         "mousekey": false,
+        "grave_esc": false,
+        "space_cadet": false,
         "rgb_matrix": true
     },
     "rgb_matrix": {
