@@ -22,11 +22,8 @@
 #define HAL_USE_SPI TRUE
 #define HAL_USE_I2C TRUE
 
-#if defined(LK_WIRELESS_ENABLE)
-#    define PAL_USE_CALLBACKS TRUE
-#endif
-
 #ifdef LK_WIRELESS_ENABLE
+#    define PAL_USE_CALLBACKS TRUE
 #    define HAL_USE_RTC TRUE
 #endif
 

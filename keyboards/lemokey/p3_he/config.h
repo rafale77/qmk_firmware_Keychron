@@ -18,7 +18,6 @@
 
 #include "eeconfig_kb.h"
 
-
 /* Solid FX module: Multisplash, Multiwide and Multinexus */
 #define SOLID_FX_NO_SPLASH
 #define SOLID_FX_NO_WIDE
@@ -69,11 +68,7 @@
 
 /* Wireless Configuration */
 #ifdef LK_WIRELESS_ENABLE
-/* Hardware Configuration */
-#    define SPI_SCK_PIN A5
-#    define SPI_MISO_PIN A6
-#    define SPI_MOSI_PIN A7
-
+/* Hardware Configuration (SPI pins above) */
 #    define P24G_MODE_SELECT_PIN A9
 #    define BT_MODE_SELECT_PIN A10
 
@@ -109,9 +104,6 @@
 
 /* Custom keycodes */
 #define CUSTOM_KEYCODES_ENABLE
-
-/* Win Key Lock Toggle */
-#define WIN_LOCK_HOLD_TIME 3000
 
 /* Factory test keys */
 #define FN_KEY_1 MO(1)

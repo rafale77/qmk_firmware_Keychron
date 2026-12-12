@@ -2,7 +2,7 @@
 JOYSTICK_ENABLE = yes
 JOYSTICK_DRIVER = digital
 KEYCHRON_RGB_ENABLE = yes
-# Inscrease stack size to avoid crushing of eeprom_update_block()
+# Increase the stack size to avoid crashing in eeprom_update_block()
 USE_PROCESS_STACKSIZE = 0x2000
 USE_FPU = yes
 
