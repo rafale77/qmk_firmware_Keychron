@@ -5,14 +5,12 @@
 // - three host slots (AT+KEYBOARD=n), pairing, reconnecting, deep sleep
 // - key reports over Bluetooth with acknowledgment and retry
 // - battery level reports
-// - battery monitor (level thresholds, brightness cap, shutdown) and the host-key feedback LEDs, further down
+// - battery monitor (level thresholds, brightness cap, shutdown) and the host-key feedback LEDs
 // - automatic recovery: filler frame, wake pulse, hardware reset of the radio
 
 #include QMK_KEYBOARD_H
 #include "wireless.h"
 #include "uart.h"
-#include "host.h"
-#include "action_util.h"
 #include "analog.h"
 
 /* ---- timing ---- */
@@ -69,14 +67,6 @@ typedef enum { MODE_STARTUP, MODE_SELECT, MODE_CONNECTING, MODE_PAIRING, MODE_ON
 
 extern host_driver_t chibios_driver;
 
-// Defaults when numpad.c does not provide persistence
-__attribute__((weak)) uint8_t numpad_saved_host(void) { return 1; }
-__attribute__((weak)) uint8_t numpad_saved_paired(void) { return 0; }
-__attribute__((weak)) void numpad_save_wireless(uint8_t host, uint8_t paired_mask) {
-    (void)host;
-    (void)paired_mask;
-}
-
 static bool         radio_ready          = false; // UART is up
 static bool         radio_off            = false; // shut down for good (critical battery)
 static bool         radio_gave_up        = false; // too many failed resets; a key press retries
@@ -85,9 +75,8 @@ static bool         radio_stuck          = false; // a command could not be ackn
 static bool         bt_active            = false;
 static conn_state_t conn_state           = CONN_UNKNOWN;
 static wl_mode_t    mode                 = MODE_STARTUP;
-static wl_event_t   pending_event        = WL_EVENT_NONE;
 static uint8_t      host_leds            = 0; // bit 0 = Num Lock
-static uint8_t      battery_pct          = 100;
+static uint8_t      battery_pct          = 100; // battery monitor's reading, reported to the host
 static uint8_t      host                 = 1; // current slot, 1..3
 static uint8_t      paired_mask          = 0; // bit n-1 = slot n has been paired
 static uint8_t      unknown_mask         = 0; // bit n-1 = nothing saved for slot n: try reconnecting before pairing
@@ -95,7 +84,6 @@ static bool         request_pending      = false;
 static uint8_t      request_host         = 1;
 static bool         request_pair         = false;
 static bool         request_force        = false; // explicit pairing: forget the "paired" flag first
-static bool         disconnect_requested = false;
 static uint8_t      sel_step             = 0;
 static bool         sel_pair             = false;
 static bool         sel_disconnect       = false;
@@ -379,6 +367,20 @@ static void radio_reset_begin(void) {
     transport_task(); // fall back to USB while the radio is down
 }
 
+/* ---- host-key LED flash (drawn by hostkeys_indicators) ---- */
+#define HK_FLASH_MS 1000
+typedef enum { FLASH_NONE, FLASH_WHITE, FLASH_GREEN, FLASH_RED } flash_t;
+
+static flash_t  flash_kind = FLASH_NONE;
+static uint32_t flash_until;
+static uint8_t  flash_host = 1;
+
+static void start_flash(flash_t kind, uint8_t slot) {
+    flash_kind  = kind;
+    flash_host  = slot;
+    flash_until = timer_read32() + HK_FLASH_MS;
+}
+
 /* ---- host management ---- */
 // A slot needs pairing when it is known not to be paired. With nothing saved (first start, or the EEPROM was wiped by
 // a flash) the radio module may still hold the host, so reconnecting is tried first.
@@ -394,6 +396,13 @@ static void mark_paired(void) {
         paired_mask = m;
         numpad_save_wireless(host, paired_mask);
     }
+}
+
+static void request(uint8_t h, bool pair, bool force) {
+    request_host    = h;
+    request_pair    = pair;
+    request_force   = force;
+    request_pending = true;
 }
 
 static void begin_request(void) {
@@ -417,9 +426,9 @@ static void begin_request(void) {
 static void go_sleep(void) {
     wl_dbg("deep sleep\n");
     RADIO_CMD("AT+DEEPSLEEP\r\n");
-    mode          = MODE_SLEEPING;
-    conn_state    = CONN_UNKNOWN;
-    pending_event = WL_EVENT_TIMEOUT;
+    mode       = MODE_SLEEPING;
+    conn_state = CONN_UNKNOWN;
+    start_flash(FLASH_RED, host); // gave up, going to sleep
 }
 
 static bool wake_radio(void) {
@@ -504,36 +513,6 @@ static void select_task(void) {
 }
 
 /* ---- public API ---- */
-bool       wireless_connected(void) { return connected(); }
-bool       wireless_bt_switch_on(void) { return bt_switch.state; }
-bool       wireless_usb_present(void) { return usb_det.state; }
-void       wireless_set_battery(uint8_t percent) { battery_pct = percent; }
-void       wireless_disconnect(void) { disconnect_requested = true; }
-uint8_t    wireless_host(void) { return host; }
-bool       wireless_pairing(void) { return mode == MODE_PAIRING || (mode == MODE_SELECT && sel_pair); }
-bool       wireless_connecting(void) { return mode == MODE_CONNECTING || (mode == MODE_SELECT && !sel_pair); }
-wl_event_t wireless_pop_event(void) {
-    wl_event_t e  = pending_event;
-    pending_event = WL_EVENT_NONE;
-    return e;
-}
-
-void wireless_select_host(uint8_t h) {
-    if (h < 1 || h > 3) return;
-    if (h == host && mode == MODE_ONLINE) return; // already there
-    request_host    = h;
-    request_pair    = needs_pairing(h);
-    request_force   = false;
-    request_pending = true;
-}
-
-void wireless_start_pairing(void) {
-    request_host    = host;
-    request_pair    = true;
-    request_force   = true;
-    request_pending = true;
-}
-
 void wireless_wake(void) {
     if (radio_off) return;
     if (radio_gave_up) { // a key press retries after the radio stopped answering
@@ -545,31 +524,20 @@ void wireless_wake(void) {
         gpio_write_pin_low(RADIO_ENABLE_PIN);
         return;
     }
-    if (mode == MODE_SLEEPING && !request_pending) {
-        request_host    = host;
-        request_pair    = needs_pairing(host);
-        request_force   = false;
-        request_pending = true;
-    }
+    if (mode == MODE_SLEEPING && !request_pending) request(host, needs_pairing(host), false);
 }
 
+// The radio is already powered by board_init(). Timestamps are taken in wireless_rebase_timers().
 void wireless_init(void) {
-    gpio_set_pin_output(RADIO_ENABLE_PIN);
-    gpio_write_pin_high(RADIO_ENABLE_PIN); // radio on, as the stock firmware does at boot
     gpio_set_pin_input(BT_SWITCH_PIN);
     gpio_set_pin_input(USB_DETECT_PIN);
     gpio_set_pin_output(RADIO_WAKE_PIN);
     gpio_write_pin_low(RADIO_WAKE_PIN);
+    gpio_set_pin_input_high(CHARGE_STATUS_PIN); // pull-up in case the status pin is open-drain
     bool sw   = gpio_read_pin(BT_SWITCH_PIN) != 0;
     bool usb  = gpio_read_pin(USB_DETECT_PIN) != 0;
-    bt_switch = (debounced_t){sw, sw, timer_read32()};
-    usb_det   = (debounced_t){usb, usb, timer_read32()};
-
-    host        = 1; // the saved host and paired state are applied afterwards by wireless_restore()
-    paired_mask = 0;  // nothing paired until restored or a connection is made
-
-    radio_up_at        = timer_read32() + radio_boot_ms();
-    last_rx            = timer_read32();
+    bt_switch = (debounced_t){sw, sw, 0};
+    usb_det   = (debounced_t){usb, usb, 0};
 }
 
 // Applies the saved host and paired state. Called right after wireless_init(), before the first wireless_task().
@@ -589,19 +557,14 @@ void wireless_rebase_timers(void) {
     last_rx      = now;
 }
 
-void wireless_shutdown(void) {
-    if (radio_ready && !resetting) RADIO_CMD("AT+DEEPSLEEP\r\n");
-    gpio_write_pin_low(RADIO_ENABLE_PIN);
-    radio_off  = true;
-    conn_state = CONN_UNKNOWN;
-    transport_task();
-}
+static void battery_task(void);
 
 void wireless_task(void) {
     static uint32_t t_poll = 0, t_batt = 0;
     static bool     led_phase = false;
     static bool     was_conn  = false;
 
+    battery_task();
     debounce(&bt_switch, gpio_read_pin(BT_SWITCH_PIN) != 0);
     debounce(&usb_det, gpio_read_pin(USB_DETECT_PIN) != 0);
     if (radio_off || radio_gave_up) return;
@@ -637,40 +600,28 @@ void wireless_task(void) {
         return;
     }
 
-    if (disconnect_requested) {
-        disconnect_requested = false;
-        RADIO_CMD_ACKED("AT+DISCONN\r\n");
-    }
     if (request_pending && mode != MODE_SELECT) {
         if (mode != MODE_SLEEPING || wake_radio()) begin_request();
     }
 
     switch (mode) {
         case MODE_STARTUP: // radio is up: bring up the saved host
-            if (!request_pending) {
-                request_host    = host;
-                request_pair    = needs_pairing(host);
-                request_force   = false;
-                request_pending = true;
-            }
+            if (!request_pending) request(host, needs_pairing(host), false);
             break;
         case MODE_SELECT: select_task(); break;
         case MODE_CONNECTING:
         case MODE_PAIRING:
             if (connected()) {
-                mode          = MODE_ONLINE;
-                lost_t0       = timer_read32();
-                pending_event = WL_EVENT_CONNECTED;
+                mode    = MODE_ONLINE;
+                lost_t0 = timer_read32();
+                start_flash(FLASH_GREEN, host);
                 mark_paired();
                 wl_dbg("host %u connected\n", (unsigned)host);
             } else if (mode == MODE_CONNECTING && (unknown_mask & (1 << (host - 1))) && timer_elapsed32(mode_t0) >= CONNECT_FIRST_MS && !request_pending) {
                 // nobody answered: this slot was not paired after all, so start pairing it
                 unknown_mask &= ~(1 << (host - 1));
                 wl_dbg("host %u: no reconnect, pairing\n", (unsigned)host);
-                request_host    = host;
-                request_pair    = true;
-                request_force   = false;
-                request_pending = true;
+                request(host, true, false);
             } else if (timer_elapsed32(mode_t0) >= CONNECT_WINDOW_MS) {
                 go_sleep();
             }
@@ -706,7 +657,7 @@ void wireless_task(void) {
     transport_task();
 }
 
-/* ==== Battery monitor (was battery.c) ==== */
+/* ==== Battery monitor ==== */
 
 // Calibration taken from the stock firmware (12-bit ADC counts)
 #define BAT_RAW_EMPTY 2091
@@ -724,8 +675,8 @@ void wireless_task(void) {
 
 static const uint8_t enter_pct[] = {100, BAT_WARNING_PCT, BAT_LOW_PCT, BAT_CRITICAL_PCT, BAT_SHUTDOWN_PCT};
 
-static uint8_t         pct             = 100;
-static bool            charging        = false;
+typedef enum { BATTERY_NORMAL = 0, BATTERY_WARNING, BATTERY_LOW, BATTERY_CRITICAL, BATTERY_SHUTDOWN } battery_level_t;
+
 static battery_level_t level           = BATTERY_NORMAL;
 static bool            shutdown_active = false;
 
@@ -772,30 +723,28 @@ static void apply_lights_off(bool off) {
     }
 }
 
-static void do_shutdown(void) {
-    wireless_shutdown();
-#ifdef AW20216S_PW_EN_PIN
-    gpio_write_pin_low(AW20216S_PW_EN_PIN); // LED driver power off
-#endif
+// Critical battery: radio and LED driver off for good; battery_task waits for the charger
+static void battery_shutdown(void) {
+    if (radio_ready && !resetting) RADIO_CMD("AT+DEEPSLEEP\r\n");
+    gpio_write_pin_low(RADIO_ENABLE_PIN);
+    gpio_write_pin_low(AW20216S_PW_EN_PIN);
+    radio_off       = true;
+    conn_state      = CONN_UNKNOWN;
     shutdown_active = true;
+    transport_task();
 }
-
-void    battery_init(void) { gpio_set_pin_input_high(CHARGE_STATUS_PIN); } // pull-up in case the status pin is open-drain
-uint8_t battery_percent(void) { return pct; }
-bool    battery_charging(void) { return charging; }
-battery_level_t battery_level(void) { return level; }
 
 bool battery_warning_blink(void) {
     return (level == BATTERY_WARNING || level == BATTERY_LOW) && (timer_read32() % 5000) < 300;
 }
 
-void battery_task(void) {
+static void battery_task(void) {
     static uint32_t t_sample = 0, t_charge = 0, acc = 0;
     static uint8_t  n     = 0;
     static bool     first = true;
 
     if (shutdown_active) { // wake only when the charger or USB shows up
-        if (charge_pin_active() || wireless_usb_present()) soft_reset_keyboard();
+        if (charge_pin_active() || usb_det.state) soft_reset_keyboard();
         return;
     }
 
@@ -805,36 +754,34 @@ void battery_task(void) {
         n++;
     }
     if (n >= BAT_SAMPLES) {
-        uint8_t target = percent_from_adc(acc / n);
-        acc            = 0;
-        n              = 0;
-        charging       = charge_pin_active();
+        uint8_t target   = percent_from_adc(acc / n);
+        bool    charging = charge_pin_active();
+        acc              = 0;
+        n                = 0;
         if (first) {
-            pct   = target;
-            first = false;
+            battery_pct = target;
+            first       = false;
         } else if (charging) { // the voltage reads high while charging: only creep upwards
-            if (target > pct && timer_elapsed32(t_charge) > 60000) {
-                pct++;
+            if (target > battery_pct && timer_elapsed32(t_charge) > 60000) {
+                battery_pct++;
                 t_charge = timer_read32();
             }
-        } else if (target > pct) {
-            pct++; // one percent at a time, like the stock firmware
-        } else if (target < pct) {
-            pct--;
+        } else if (target > battery_pct) {
+            battery_pct++; // one percent at a time, like the stock firmware
+        } else if (target < battery_pct) {
+            battery_pct--;
         }
         // while charging or on USB power the reading is unreliable: stay at normal
-        level = (charging || wireless_usb_present()) ? BATTERY_NORMAL : compute_level(level, pct);
-        wireless_set_battery(pct);
+        level = (charging || usb_det.state) ? BATTERY_NORMAL : compute_level(level, battery_pct);
     }
 
     apply_brightness_cap(level >= BATTERY_LOW);
     apply_lights_off(level >= BATTERY_CRITICAL);
-    if (level == BATTERY_SHUTDOWN) do_shutdown();
+    if (level == BATTERY_SHUTDOWN) battery_shutdown();
 }
 
-/* ==== Host keys: chord functions and the host-slot LED feedback (was hostkeys.c) ==== */
+/* ==== Host keys: chord functions and the host-slot LED feedback ==== */
 
-#define HK_FLASH_MS 1000
 #define HK_BLINK_MS 500
 #define HK_SLOW_BLINK_MS 1000
 
@@ -845,43 +792,23 @@ typedef struct {
 // Host keys 1, 2, 3 (matrix positions): their LEDs show the host state
 static const hk_pos_t hk_keys[3] = {{3, 0}, {3, 1}, {3, 2}};
 
-typedef enum { FLASH_NONE, FLASH_WHITE, FLASH_GREEN, FLASH_RED } flash_t;
-
-static flash_t  flash_kind = FLASH_NONE;
-static uint32_t flash_until;
-static uint8_t  flash_host = 1;
-
-static void start_flash(flash_t kind, uint8_t slot) {
-    flash_kind  = kind;
-    flash_host  = slot;
-    flash_until = timer_read32() + HK_FLASH_MS;
-}
-
 bool hostkeys_process(uint16_t keycode, keyrecord_t *record) {
     if (keycode < HK_HOST_1 || keycode > HK_PAIR) return true;
     if (record->event.pressed) {
         if (keycode == HK_PAIR) {
-            wireless_start_pairing();
+            request(host, true, true); // explicit pairing: forget the slot's "paired" flag first
         } else {
             uint8_t slot = keycode - HK_HOST_1 + 1;
             start_flash(FLASH_WHITE, slot);
-            wireless_select_host(slot);
+            if (slot != host || mode != MODE_ONLINE) request(slot, needs_pairing(slot), false); // unless already there
         }
     }
     return false;
 }
 
-void hostkeys_task(void) {
-    switch (wireless_pop_event()) { // result of a connection attempt
-        case WL_EVENT_CONNECTED: start_flash(FLASH_GREEN, wireless_host()); break;
-        case WL_EVENT_TIMEOUT: start_flash(FLASH_RED, wireless_host()); break;
-        default: break;
-    }
-}
-
 void hostkeys_indicators(uint8_t led_min, uint8_t led_max) {
     bool    flashing = flash_kind != FLASH_NONE && (int32_t)(flash_until - timer_read32()) > 0;
-    uint8_t slot     = flashing ? flash_host : wireless_host();
+    uint8_t slot     = flashing ? flash_host : host;
     uint8_t led;
     if (slot < 1 || slot > 3 || !rgb_matrix_map_row_column_to_led(hk_keys[slot - 1].row, hk_keys[slot - 1].col, &led)) return;
     if (led < led_min || led >= led_max) return;
@@ -894,10 +821,10 @@ void hostkeys_indicators(uint8_t led_min, uint8_t led_max) {
             case FLASH_RED: rgb_matrix_set_color(led, v, 0, 0); break;   // gave up, going to sleep
             default: break;
         }
-    } else if (wireless_pairing()) {
+    } else if (mode == MODE_PAIRING || (mode == MODE_SELECT && sel_pair)) {
         if ((timer_read32() / HK_BLINK_MS) & 1) rgb_matrix_set_color(led, 0, v, 0); // green blink: discoverable
         else rgb_matrix_set_color(led, 0, 0, 0);
-    } else if (wireless_connecting()) {
+    } else if (mode == MODE_CONNECTING || (mode == MODE_SELECT && !sel_pair)) {
         if ((timer_read32() / HK_SLOW_BLINK_MS) & 1) rgb_matrix_set_color(led, 0, 0, v); // slow blue blink: reconnecting
         else rgb_matrix_set_color(led, 0, 0, 0);
     }

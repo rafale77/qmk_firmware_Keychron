@@ -36,15 +36,10 @@
 #define AW20216S_EN_PIN A15
 #define AW20216S_PW_EN_PIN B13
 
-#define EXTERNAL_FLASH_SPI_SLAVE_SELECT_PIN B6
-// Its chip select is also held high at start-up so the chip ignores the LED driver on the shared SPI bus.
-#define NUMPAD_EXT_FLASH_CS_PIN B6
+#define EXTERNAL_FLASH_SPI_SLAVE_SELECT_PIN B6 // also held high from board_init(): the flash shares the SPI bus with the LED driver
 
 #define ENCODER_RESOLUTION 4
 #define TAP_CODE_DELAY 10 // ms between press and release of taps QMK sends itself; sets the encoder's volume key taps (ENCODER_MAP_KEY_DELAY)
-
-#define SOLID_SPLASH_RING_WIDTH  80
-#define SOLID_SPLASH_MAX_RADIUS  150
 
 #define NO_USB_STARTUP_CHECK
 //#define WIRELESS_DEBUG        // uncomment (with CONSOLE_ENABLE = yes, MIDI_ENABLE = no) to log radio traffic
@@ -52,7 +47,6 @@
 #define BT_SWITCH_PIN C14
 #define BATTERY_PIN A0
 #define CHARGE_STATUS_PIN C13 // low = charging (inferred from the stock firmware)
-#define CHARGE_STATUS_PIN C13           // low = charging (inferred from the stock firmware)
 #define RADIO_ENABLE_PIN B14 // powers/enables the radio (high at boot, as the stock firmware does)
 #define USB_DETECT_PIN B9 // high = USB cable present (inferred from the stock firmware)
 

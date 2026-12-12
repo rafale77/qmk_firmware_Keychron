@@ -24,6 +24,7 @@
 #endif
 #ifdef VIA_ENABLE
 #    include "via.h"
+#    include "solid_fx.h"
 #endif
 #include "physical_chords.h"
 
@@ -43,12 +44,7 @@ static void select_col(uint8_t col) {
 
 static void unselect_col(uint8_t col) {
     ATOMIC_BLOCK_FORCEON {
-#ifdef MATRIX_UNSELECT_DRIVE_HIGH
-        gpio_set_pin_output(col_pins[col]);
-        gpio_write_pin_high(col_pins[col]);
-#else
         gpio_set_pin_input_high(col_pins[col]);
-#endif
     }
 }
 
@@ -114,10 +110,7 @@ const aw20216s_led_t PROGMEM g_aw20216s_leds[AW20216S_LED_COUNT] = {
     {0, SW6_CS10, SW6_CS11, SW6_CS12 },  //  29 LED32
     {0, SW7_CS10, SW7_CS11, SW7_CS12 },  //  30 LED33
 };
-
-#    ifdef AW20216S_PW_EN_PIN
-
-static void numpad_early_init(void);
+#endif
 
 // Runs from ChibiOS boardInit(), i.e. BEFORE QMK's keyboard_setup() and so before the first access to the external flash
 // (the SPI EEPROM is initialised first thing in keyboard_setup()). The stock firmware powers the LED driver and the radio
@@ -127,23 +120,9 @@ void board_init(void) {
     gpio_set_pin_output(RADIO_ENABLE_PIN);
     gpio_write_pin_high(AW20216S_PW_EN_PIN);
     gpio_write_pin_high(RADIO_ENABLE_PIN);
-    gpio_set_pin_output(NUMPAD_EXT_FLASH_CS_PIN); // flash deselected
-    gpio_write_pin_high(NUMPAD_EXT_FLASH_CS_PIN);
+    gpio_set_pin_output(EXTERNAL_FLASH_SPI_SLAVE_SELECT_PIN); // flash deselected
+    gpio_write_pin_high(EXTERNAL_FLASH_SPI_SLAVE_SELECT_PIN);
 }
-
-void keyboard_pre_init_kb(void) {
-    // The rails are already up (board_init); repeated here so the pin state is certain.
-    gpio_set_pin_output(AW20216S_PW_EN_PIN);
-    gpio_set_pin_output(RADIO_ENABLE_PIN);
-    gpio_write_pin_high(AW20216S_PW_EN_PIN);
-    gpio_write_pin_high(RADIO_ENABLE_PIN);
-    gpio_set_pin_output(NUMPAD_EXT_FLASH_CS_PIN); // external flash (stock settings) stays deselected: it shares the SPI bus with the LED driver
-    gpio_write_pin_high(NUMPAD_EXT_FLASH_CS_PIN);
-
-    numpad_early_init();
-    keyboard_pre_init_user();
-}
-#    endif
 
 // Host switching and pairing (physical_chords module): hold Num Lock, then hold
 // 1 / 2 / 3 / + for 1.5 s. Matrix positions, so VIA changes cannot affect them.
@@ -193,7 +172,7 @@ static slider_config_t slider_cfg = {SLIDER_BRIGHTNESS, SLIDER_DEFAULT_CC, SLIDE
 
 static bool slider_resync = true; // after boot or a function change: take the slider position without acting on it
 
-void slider_task(void) {
+static void slider_task(void) {
     static uint8_t divisor  = 0;
     static int16_t last_val = -1;  // brightness the slider last applied; -1 = not synced yet
 #ifdef MIDI_ENABLE
@@ -242,34 +221,6 @@ void slider_task(void) {
     }
 }
 
-#ifdef VIA_ENABLE
-static bool slider_via_command(uint8_t *data, uint8_t length) {
-    // data = [ command_id, channel_id, value_id, value_data... ]
-    if (data[1] != id_custom_channel || data[2] < SLIDER_VIA_MODE || data[2] > SLIDER_VIA_CHANNEL) return false;
-    uint8_t *v = &data[3];
-    if (data[0] == id_custom_set_value) {
-        if (data[2] == SLIDER_VIA_MODE) {
-            uint8_t m = v[0] == SLIDER_MIDI_CC ? SLIDER_MIDI_CC : SLIDER_BRIGHTNESS;
-#    ifndef MIDI_ENABLE
-            m = SLIDER_BRIGHTNESS;
-#    endif
-            if (m != slider_cfg.mode) slider_resync = true;
-            slider_cfg.mode = m;
-        } else if (data[2] == SLIDER_VIA_CC) {
-            slider_cfg.cc = v[0] & 0x7F;
-        } else {
-            slider_cfg.channel = (v[0] < 1) ? 1 : (v[0] > 16 ? 16 : v[0]);
-        }
-        return true;
-    }
-    if (data[0] == id_custom_get_value) {
-        v[0] = data[2] == SLIDER_VIA_MODE ? slider_cfg.mode : (data[2] == SLIDER_VIA_CC ? slider_cfg.cc : slider_cfg.channel);
-        return true;
-    }
-    return false;
-}
-#endif // VIA_ENABLE
-
 // ---- Saved wireless host/paired state (keyboard EEPROM block) ----
 // Bytes 0-4 held the Solid FX settings before they moved to the solid_fx module;
 // the host data keeps its old position so existing pairings survive the update.
@@ -285,31 +236,13 @@ _Static_assert((EECONFIG_KB_DATA_SIZE) >= sizeof(numpad_eeprom_t), "Define EECON
 #define SLIDER_DATA_MAGIC 0xA7 // above any old Solid FX fade byte (fade + 1 <= 101), so old data is never mistaken for slider data
 static uint8_t saved_host   = 1;
 static uint8_t saved_paired = 0x00; // nothing saved yet: no host is paired
-static bool    saved_valid  = false; // false when nothing was saved yet (first start, or the EEPROM was wiped)
 
 static void numpad_eeprom_save(void) {
     numpad_eeprom_t d = {slider_cfg.mode, slider_cfg.cc, slider_cfg.channel, SLIDER_DATA_MAGIC, 0, saved_host, saved_paired, HOST_DATA_MAGIC, 0};
     eeconfig_update_kb_datablock(&d, 0, sizeof(d));
 }
 
-static void numpad_eeprom_load(void) {
-    numpad_eeprom_t d;
-    eeconfig_read_kb_datablock(&d, 0, sizeof(d));
-    if (d.magic == HOST_DATA_MAGIC) {
-        saved_host   = (d.host >= 1 && d.host <= 3) ? d.host : 1;
-        saved_paired = d.paired & 0x07;
-        saved_valid  = true;
-    }
-    if (d.slider_magic == SLIDER_DATA_MAGIC) {
-        slider_cfg.mode    = d.slider_mode == SLIDER_MIDI_CC ? SLIDER_MIDI_CC : SLIDER_BRIGHTNESS;
-        slider_cfg.cc      = d.slider_cc & 0x7F;
-        slider_cfg.channel = (d.slider_channel >= 1 && d.slider_channel <= 16) ? d.slider_channel : SLIDER_DEFAULT_CHANNEL;
-    }
-}
-
-uint8_t numpad_saved_host(void) { return saved_host; }
-uint8_t numpad_saved_paired(void) { return saved_paired; }
-void    numpad_save_wireless(uint8_t host, uint8_t paired_mask) {
+void numpad_save_wireless(uint8_t host, uint8_t paired_mask) {
     if (host == saved_host && paired_mask == saved_paired) return;
     saved_host   = host;
     saved_paired = paired_mask;
@@ -318,20 +251,41 @@ void    numpad_save_wireless(uint8_t host, uint8_t paired_mask) {
 
 // ---- VIA custom values: the slider's function, then Solid FX (module) ----
 // config.h defines SOLID_FX_NO_VIA_HANDLER so this handler runs first and passes the rest on.
+// data = [ command_id, channel_id, value_id, value_data... ]
 #ifdef VIA_ENABLE
-#    include "via.h"
-#    include "solid_fx.h"
 void via_custom_value_command_kb(uint8_t *data, uint8_t length) {
-    if (data[0] == id_custom_save && data[1] == id_custom_channel) numpad_eeprom_save(); // the slider settings go with Solid FX's save
-    if (slider_via_command(data, length)) return;
+    if (data[1] == id_custom_channel) {
+        if (data[0] == id_custom_save) numpad_eeprom_save(); // the slider settings go with Solid FX's save
+        if (data[2] >= SLIDER_VIA_MODE && data[2] <= SLIDER_VIA_CHANNEL) {
+            uint8_t *v = &data[3];
+            if (data[0] == id_custom_set_value) {
+                if (data[2] == SLIDER_VIA_MODE) {
+#    ifdef MIDI_ENABLE
+                    uint8_t m = v[0] == SLIDER_MIDI_CC ? SLIDER_MIDI_CC : SLIDER_BRIGHTNESS;
+#    else
+                    uint8_t m = SLIDER_BRIGHTNESS;
+#    endif
+                    if (m != slider_cfg.mode) slider_resync = true;
+                    slider_cfg.mode = m;
+                } else if (data[2] == SLIDER_VIA_CC) {
+                    slider_cfg.cc = v[0] & 0x7F;
+                } else {
+                    slider_cfg.channel = (v[0] < 1) ? 1 : (v[0] > 16 ? 16 : v[0]);
+                }
+                return;
+            }
+            if (data[0] == id_custom_get_value) {
+                v[0] = data[2] == SLIDER_VIA_MODE ? slider_cfg.mode : (data[2] == SLIDER_VIA_CC ? slider_cfg.cc : slider_cfg.channel);
+                return;
+            }
+        }
+    }
     if (!solid_fx_via_command(data, length)) data[0] = id_unhandled; // not ours: let VIA's built-in channels handle it
 }
 #endif
 
 // ---- Sidelights: QMK RGB Light effects shown on the sidelight LEDs ----
-#if defined(RGB_MATRIX_ENABLE) && defined(RGBLIGHT_ENABLE)
-#    define NUMPAD_SIDELIGHTS
-
+#ifdef RGBLIGHT_ENABLE
 static rgb_t side_leds[RGBLIGHT_LED_COUNT];
 
 // RGB Light "driver" with no hardware: it only remembers the colors RGB Light computes
@@ -350,17 +304,15 @@ const rgblight_driver_t rgblight_driver = {
     .set_color_all = side_set_color_all,
     .flush         = side_flush,
 };
+#endif
 
-
-
-
-// Paint the remembered colors onto the sidelight LEDs every frame
+#ifdef RGB_MATRIX_ENABLE
+// Every frame: the remembered sidelight colors (or the low-battery blink), then the host-key feedback
 bool rgb_matrix_indicators_advanced_kb(uint8_t led_min, uint8_t led_max) {
-    if (!rgb_matrix_indicators_advanced_user(led_min, led_max)) {
-        return false;
-    }
-    bool blink = battery_warning_blink();
-    uint8_t k = 0; // position among the sidelight LEDs, counted from LED 0
+    if (!rgb_matrix_indicators_advanced_user(led_min, led_max)) return false;
+#    ifdef RGBLIGHT_ENABLE
+    bool    blink = battery_warning_blink();
+    uint8_t k     = 0; // position among the sidelight LEDs, counted from LED 0
     for (uint8_t i = 0; i < RGB_MATRIX_LED_COUNT; i++) {
         if (!HAS_FLAGS(g_led_config.flags[i], LED_FLAG_UNDERGLOW)) continue;
         if (i >= led_min && i < led_max) {
@@ -369,34 +321,44 @@ bool rgb_matrix_indicators_advanced_kb(uint8_t led_min, uint8_t led_max) {
         }
         k++;
     }
-      hostkeys_indicators(led_min, led_max);
+#    endif
+    hostkeys_indicators(led_min, led_max);
     return true;
 }
 #endif
 
-// ---- Early init: radio and battery are brought up in keyboard_pre_init_kb, i.e. BEFORE QMK's keyboard_init() ----
-// keyboard_init() is what starts RGBLight (and so any saved animated sidelight mode), so the wireless side is
-// now ready first. Its saved host/paired state is loaded first.
-static void numpad_early_init(void) {
-    wireless_init(); // first, right after the PW_EN rail: this unit only boots reliably in this order
-    battery_init();
-    numpad_eeprom_load();
-    wireless_restore(saved_host, saved_paired, saved_valid);
+// ---- Init and housekeeping ----
+// Pre-init runs BEFORE QMK's keyboard_init(), which starts RGB Light (and so any saved animated sidelight mode),
+// so the wireless side is ready first. wireless_init() goes first: this unit only boots reliably in this order.
+void keyboard_pre_init_kb(void) {
+    wireless_init();
+
+    numpad_eeprom_t d;
+    eeconfig_read_kb_datablock(&d, 0, sizeof(d));
+    bool host_valid = d.magic == HOST_DATA_MAGIC; // false on first start, or after the EEPROM was wiped
+    if (host_valid) {
+        saved_host   = (d.host >= 1 && d.host <= 3) ? d.host : 1;
+        saved_paired = d.paired & 0x07;
+    }
+    if (d.slider_magic == SLIDER_DATA_MAGIC) {
+        slider_cfg.mode    = d.slider_mode == SLIDER_MIDI_CC ? SLIDER_MIDI_CC : SLIDER_BRIGHTNESS;
+        slider_cfg.cc      = d.slider_cc & 0x7F;
+        slider_cfg.channel = (d.slider_channel >= 1 && d.slider_channel <= 16) ? d.slider_channel : SLIDER_DEFAULT_CHANNEL;
+    }
+    wireless_restore(saved_host, saved_paired, host_valid);
+
+    keyboard_pre_init_user();
 }
 
 void keyboard_post_init_kb(void) {
     wireless_rebase_timers(); // wireless_init() ran in pre-init, before QMK's timer restarted
-  #ifdef NUMPAD_SIDELIGHTS
-      rgb_matrix_set_flags_noeeprom(LED_FLAG_KEYLIGHT | LED_FLAG_MODIFIER); // effects run on the keys only
-  #endif
+#ifdef RGBLIGHT_ENABLE
+    rgb_matrix_set_flags_noeeprom(LED_FLAG_KEYLIGHT | LED_FLAG_MODIFIER); // effects run on the keys only
+#endif
     keyboard_post_init_user();
 }
-#endif
-
 
 void housekeeping_task_kb(void) {
-    battery_task();
-    hostkeys_task();
-    wireless_task();
+    wireless_task(); // battery monitor first, then the radio
     slider_task();
 }
