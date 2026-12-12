@@ -112,12 +112,9 @@ static void status_led_write(pin_t pin, bool on, bool on_state) {
     gpio_write_pin(pin, on ? on_state : !on_state);
 }
 
-static void status_leds_init(void) {
+// Both LEDs off. Also called by lib/rdmctmzt_common right before the MCU goes to sleep.
+void rdmctmzt_sleep_kb(void) {
     status_led_write(R100_CAPS_LED_PIN, false, R100_CAPS_LED_ON_STATE);
-    gpio_set_pin_output(R100_CAPS_LED_PIN);
-    status_led_write(R100_CAPS_LED_PIN, false, R100_CAPS_LED_ON_STATE);
-    status_led_write(R100_BATT_LED_PIN, false, R100_BATT_LED_ON_STATE);
-    gpio_set_pin_output(R100_BATT_LED_PIN);
     status_led_write(R100_BATT_LED_PIN, false, R100_BATT_LED_ON_STATE);
 }
 
@@ -181,8 +178,7 @@ static void status_leds_task(void) {
         status_confirm = false;
     }
     if (Keyboard_Status.System_Sleep_Mode || !STATUS_LEDS_ENABLED) {
-        status_led_write(R100_CAPS_LED_PIN, false, R100_CAPS_LED_ON_STATE);
-        status_led_write(R100_BATT_LED_PIN, false, R100_BATT_LED_ON_STATE);
+        rdmctmzt_sleep_kb();
         return;
     }
 
@@ -200,12 +196,6 @@ static void status_leds_task(void) {
     status_led_write(R100_BATT_LED_PIN, batt_on, R100_BATT_LED_ON_STATE);
 }
 
-// Called by lib/rdmctmzt_common right before the MCU goes to sleep
-void rdmctmzt_sleep_kb(void) {
-    status_led_write(R100_CAPS_LED_PIN, false, R100_CAPS_LED_ON_STATE);
-    status_led_write(R100_BATT_LED_PIN, false, R100_BATT_LED_ON_STATE);
-}
-
 void housekeeping_task_kb(void) {
     kb_housekeeping_task();
     status_leds_task();
@@ -220,7 +210,9 @@ void eeconfig_init_kb(void) {
 
 void board_init(void) {
     kb_board_init();
-    status_leds_init();
+    rdmctmzt_sleep_kb(); // status LEDs: set the off level first, so they never flash on
+    gpio_set_pin_output(R100_CAPS_LED_PIN);
+    gpio_set_pin_output(R100_BATT_LED_PIN);
 }
 
 void keyboard_post_init_kb(void) {

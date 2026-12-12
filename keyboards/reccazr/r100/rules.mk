@@ -26,21 +26,16 @@ ARMV = 6
 # Build Options
 #   change yes to no to disable
 #
-EEPROM_CUSTOM = custom
 EEPROM_DRIVER = custom
 NO_USB_STARTUP_CHECK = yes
-BLUETOOTH_CUSTOM = yes
 
 # Press registered after 5 ms of stable contact (was asym_eager_defer_pk, which
 # registered a single noise sample as a press)
 DEBOUNCE_TYPE = sym_defer_pk
 
-# RGB Matrix is configured in keyboard.json with custom driver
-# The driver implementation is in user_led_custom.c
-# Explicitly define RGB_MATRIX_ENABLE for VIA compatibility
-OPT_DEFS += -DRGB_MATRIX_ENABLE
+# RGB Matrix: custom driver (keyboard.json), implemented in user_led_custom.c
 
-# Include common library (replaces rdr_lib)
+# Common library
 VPATH += lib/rdmctmzt_common
 EXTRAINCDIRS += $(TOP_DIR)/lib/rdmctmzt_common
 SRC += rdmctmzt_common.c \

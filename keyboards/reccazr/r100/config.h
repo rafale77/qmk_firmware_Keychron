@@ -32,10 +32,6 @@
 /* Ensure we jump to bootloader if the RESET keycode was pressed */
 #define EARLY_INIT_PERFORM_BOOTLOADER_JUMP TRUE
 
-#ifndef NOP_FUDGE
-#    define NOP_FUDGE 0.4
-#endif
-
 /* EEPROM: shared FS026 budget (2048 bytes, see lib/rdmctmzt_common/fs026_eeprom.h).
  * The 7x16 matrix costs 224 bytes per VIA layer, so 6 layers like the
  * Galaxy100 Lite (same matrix) to keep ~570 bytes of macro space. */
