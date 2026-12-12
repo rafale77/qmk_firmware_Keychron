@@ -15,6 +15,8 @@ const uint8_t boot_greeting_keys_count = ARRAY_SIZE(boot_greeting_keys);
 #ifdef RGB_MATRIX_ENABLE
 #    include "color_trim.h"
 
+// ---- Color correction: called by the IS31FL3733 driver for every LED it sets ----
+
 // value * gain / 256; gain 255 returns the value unchanged (and skips the multiply)
 static inline uint8_t trim_scale(uint8_t value, uint8_t gain) {
     if (gain == 255 || value == 0) return value;
@@ -26,7 +28,7 @@ void is31fl3733_trim_color(int index, uint8_t *r, uint8_t *g, uint8_t *b) {
     *r = trim_scale(*r, AARU87_GAIN_R);
     *g = trim_scale(*g, AARU87_GAIN_G);
     *b = trim_scale(*b, AARU87_GAIN_B);
-    if (index >= 0 && index < 87) {
+    if (index >= 0 && index < (int)ARRAY_SIZE(led_trim)) {
         uint8_t tr = pgm_read_byte(&led_trim[index][0]);
         uint8_t tg = pgm_read_byte(&led_trim[index][1]);
         uint8_t tb = pgm_read_byte(&led_trim[index][2]);
@@ -35,43 +37,7 @@ void is31fl3733_trim_color(int index, uint8_t *r, uint8_t *g, uint8_t *b) {
         *b = trim_scale(*b, tb);
     }
 }
-#endif
 
-#ifdef RGB_MATRIX_ENABLE
-#    include "rgb_matrix_effects_custom.h"
-#endif
-
-// The original boot fade-in, used only when the boot greeting is switched off
-// (BOOT_GREETING_ENABLE 0 in config.h); the greeting does its own fade.
-#if defined(RGB_MATRIX_ENABLE) && !BOOT_GREETING_ENABLE
-#    define AARU87_BOOT_FADE_IN
-extern bool fade_completed;
-#endif
-
-void keyboard_post_init_kb(void) {
-    debug_enable   = false;
-    debug_matrix   = false;
-    debug_keyboard = false;
-    debug_mouse    = false;
-#ifdef AARU87_BOOT_FADE_IN
-    rgb_matrix_set_target_val();
-#endif
-    wait_ms(100);
-    keyboard_post_init_user();
-}
-
-#ifdef AARU87_BOOT_FADE_IN
-void matrix_scan_kb(void) {
-    if (!fade_completed) {
-        if (rgb_matrix_fade_in()) {
-            fade_completed = true;
-        }
-    }
-    matrix_scan_user();
-}
-#endif
-
-#ifdef RGB_MATRIX_ENABLE
 const is31fl3733_led_t PROGMEM g_is31fl3733_leds[IS31FL3733_LED_COUNT] = {
     /* driver, R, G, B */
     {0, SW11_CS1, SW12_CS1, SW10_CS1},
@@ -193,7 +159,40 @@ bool rgb_matrix_indicators_advanced_kb(uint8_t led_min, uint8_t led_max) {
     }
     return false;
 }
+
+// ---- Original boot fade-in: only when the boot greeting is off (BOOT_GREETING_ENABLE 0); the greeting fades itself ----
+#    if !BOOT_GREETING_ENABLE
+#        define AARU87_BOOT_FADE_IN
+#        define FADE_LENGTH 500
+
+static uint8_t  target_val     = 0;
+static uint8_t  current_val    = 0;
+static uint32_t fade_timer     = 0;
+static bool     fade_completed = false;
+
+void matrix_scan_kb(void) {
+    if (!fade_completed) { // one brightness step per scan, up to the saved brightness
+        uint32_t timer_now = timer_read();
+        if (TIMER_DIFF_32(timer_now, fade_timer) <= FADE_LENGTH) {
+            rgb_matrix_sethsv_noeeprom(rgb_matrix_get_hue(), rgb_matrix_get_sat(), current_val);
+            current_val += 1;
+            if (current_val == target_val) fade_completed = true;
+            fade_timer = timer_now;
+        } else {
+            fade_completed = true;
+        }
+    }
+    matrix_scan_user();
+}
+#    endif
+#endif // RGB_MATRIX_ENABLE
+
+void keyboard_post_init_kb(void) {
+#ifdef AARU87_BOOT_FADE_IN
+    target_val = rgb_matrix_get_val();
 #endif
+    keyboard_post_init_user();
+}
 
 void eeconfig_init_kb(void) {
 #ifdef RGBLIGHT_ENABLE

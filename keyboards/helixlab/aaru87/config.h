@@ -31,7 +31,7 @@
 // #define SOLID_FX_LENGTH 255 // optional: animation lifetime in ticks (stock = 255)
 
 // Global white balance: 255 = unchanged, lower = weaker channel. Tune by eye.
-#    define AARU87_GAIN_R 140
-#    define AARU87_GAIN_G 255
-#    define AARU87_GAIN_B 120
-#    define AARU87_BOARD_B   // uncomment when flashing your second PCB
+#define AARU87_GAIN_R 140
+#define AARU87_GAIN_G 255
+#define AARU87_GAIN_B 120
+#define AARU87_BOARD_B // second PCB's trim table (color_trim.h); comment out for the first PCB
