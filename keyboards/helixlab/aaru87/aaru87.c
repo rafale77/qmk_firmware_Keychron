@@ -16,30 +16,31 @@ const physical_chord_t physical_chords[] = {
 };
 const uint8_t physical_chords_count = ARRAY_SIZE(physical_chords);
 
-#define EE_CLR_HOLD_MS 3000 // keep holding this long after the chord fires: the Backspace LED blinks red meanwhile
+#define EE_CLR_HOLD_MS 3000  // keep holding this long after the chord fires: the Backspace LED blinks red meanwhile
 #define EE_CLR_SOLID_MS 1000 // then solid red for this long, then the settings are erased
-static bool     ee_clr_held = false;
-static bool     ee_clr_done = false; // hold time reached: solid red, then erase
+
+enum { EE_CLR_IDLE, EE_CLR_HOLDING, EE_CLR_CONFIRMED };
+static uint8_t  ee_clr_state = EE_CLR_IDLE;
 static uint16_t ee_clr_t0;
 
 // The chord module calls process_record_kb() directly, so QMK's own EE_CLR handling is not reached: it is done here.
+// Releasing Backspace before the hold time cancels; once confirmed, the erase goes ahead.
 bool process_record_kb(uint16_t keycode, keyrecord_t *record) {
     if (keycode == EE_CLR) {
-        ee_clr_held = record->event.pressed;
-        if (ee_clr_held) ee_clr_t0 = timer_read();
+        if (ee_clr_state != EE_CLR_CONFIRMED) {
+            ee_clr_state = record->event.pressed ? EE_CLR_HOLDING : EE_CLR_IDLE;
+            ee_clr_t0    = timer_read();
+        }
         return false;
     }
     return process_record_user(keycode, record);
 }
 
 void housekeeping_task_kb(void) {
-    if (ee_clr_held && timer_elapsed(ee_clr_t0) >= EE_CLR_HOLD_MS) {
-        ee_clr_held = false;
-        ee_clr_done = true;
-        ee_clr_t0   = timer_read();
-    }
-    if (ee_clr_done && timer_elapsed(ee_clr_t0) >= EE_CLR_SOLID_MS) {
-        ee_clr_done = false;
+    if (ee_clr_state == EE_CLR_HOLDING && timer_elapsed(ee_clr_t0) >= EE_CLR_HOLD_MS) {
+        ee_clr_state = EE_CLR_CONFIRMED;
+        ee_clr_t0    = timer_read();
+    } else if (ee_clr_state == EE_CLR_CONFIRMED && timer_elapsed(ee_clr_t0) >= EE_CLR_SOLID_MS) {
         eeconfig_disable(); // invalid EEPROM: the defaults are written on the next start
         soft_reset_keyboard();
     }
@@ -202,10 +203,10 @@ bool rgb_matrix_indicators_advanced_kb(uint8_t led_min, uint8_t led_max) {
 
     // Settings reset in progress (Fn + Backspace): the Backspace LED blinks red while the chord is held, then stays
     // red for a second before the settings are erased (as on the R100).
-    if (ee_clr_held || ee_clr_done) {
+    if (ee_clr_state != EE_CLR_IDLE) {
         uint8_t led = g_led_config.matrix_co[1][13];
         if (led != NO_LED && led >= led_min && led < led_max) {
-            bool on = ee_clr_done || (timer_elapsed(ee_clr_t0) % 250) < 125;
+            bool on = ee_clr_state == EE_CLR_CONFIRMED || (timer_elapsed(ee_clr_t0) % 250) < 125;
             rgb_matrix_set_color(led, on ? 255 : 0, 0, 0);
         }
     }
