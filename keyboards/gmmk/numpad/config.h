@@ -36,7 +36,10 @@
 #define AW20216S_EN_PIN A15
 #define AW20216S_PW_EN_PIN B13
 
-#define EXTERNAL_FLASH_SPI_SLAVE_SELECT_PIN B6
+// The external SPI flash (chip select B6) is no longer used for the EEPROM, see the readme ("EEPROM").
+// #define EXTERNAL_FLASH_SPI_SLAVE_SELECT_PIN B6
+// Its chip select is still held high at start-up so the chip ignores the LED driver on the shared SPI bus.
+#define NUMPAD_EXT_FLASH_CS_PIN B6
 
 #define ENCODER_RESOLUTION 4
 #define TAP_CODE_DELAY 10 // ms between press and release of taps QMK sends itself; sets the encoder's volume key taps (ENCODER_MAP_KEY_DELAY)

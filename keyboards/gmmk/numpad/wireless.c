@@ -70,7 +70,7 @@ extern host_driver_t chibios_driver;
 
 // Defaults when numpad.c does not provide persistence
 __attribute__((weak)) uint8_t numpad_saved_host(void) { return 1; }
-__attribute__((weak)) uint8_t numpad_saved_paired(void) { return 1; }
+__attribute__((weak)) uint8_t numpad_saved_paired(void) { return 0; }
 __attribute__((weak)) void numpad_save_wireless(uint8_t host, uint8_t paired_mask) {
     (void)host;
     (void)paired_mask;
@@ -555,12 +555,27 @@ void wireless_init(void) {
     bt_switch = (debounced_t){sw, sw, timer_read32()};
     usb_det   = (debounced_t){usb, usb, timer_read32()};
 
-    host        = numpad_saved_host();
-    paired_mask = numpad_saved_paired() & 0x07;
-    if (host < 1 || host > 3) host = 1;
+    host        = 1; // the saved host and paired state are applied afterwards by wireless_restore()
+    paired_mask = 0;  // nothing paired until restored or a connection is made
 
     radio_up_at        = timer_read32() + radio_boot_ms();
     last_rx            = timer_read32();
+}
+
+// Applies the saved host and paired state. Called right after wireless_init(), before the first wireless_task().
+void wireless_restore(uint8_t saved_host, uint8_t saved_paired) {
+    host        = (saved_host >= 1 && saved_host <= 3) ? saved_host : 1;
+    paired_mask = saved_paired & 0x07;
+}
+
+// QMK restarts its millisecond timer in keyboard_init(), after wireless_init() has run in keyboard_pre_init_kb().
+// Stamps taken before that point would lie in the future, so they are taken again once the timer is running.
+void wireless_rebase_timers(void) {
+    uint32_t now = timer_read32();
+    bt_switch.t  = now;
+    usb_det.t    = now;
+    radio_up_at  = now + radio_boot_ms();
+    last_rx      = now;
 }
 
 void wireless_shutdown(void) {

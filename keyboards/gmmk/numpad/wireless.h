@@ -6,7 +6,9 @@
 
 typedef enum { WL_EVENT_NONE = 0, WL_EVENT_CONNECTED, WL_EVENT_TIMEOUT } wl_event_t;
 
-void wireless_init(void);                    // once, from keyboard_post_init_kb
+void wireless_init(void);                    // once, from keyboard_pre_init_kb, right after the radio rail comes up
+void wireless_rebase_timers(void);                               // from keyboard_post_init_kb: QMK's timer restarts after pre-init
+void wireless_restore(uint8_t saved_host, uint8_t saved_paired); // saved host / paired state, applied after wireless_init
 void wireless_task(void);                    // every pass, from housekeeping_task_kb
 bool wireless_connected(void);               // the radio reports a connected host
 bool wireless_bt_switch_on(void);            // Off/BT slide switch

@@ -120,7 +120,8 @@ const aw20216s_led_t PROGMEM g_aw20216s_leds[AW20216S_LED_COUNT] = {
 static void numpad_early_init(void);
 
 void keyboard_pre_init_kb(void) {
-    wait_ms(2000);
+    gpio_set_pin_output(NUMPAD_EXT_FLASH_CS_PIN); // external flash (stock settings) stays deselected: it shares the SPI bus with the LED driver
+    gpio_write_pin_high(NUMPAD_EXT_FLASH_CS_PIN);
     gpio_set_pin_output(AW20216S_PW_EN_PIN);
     gpio_write_pin_high(AW20216S_PW_EN_PIN);
 
@@ -211,7 +212,9 @@ void slider_task(void) {
 
     uint8_t val = ((uint32_t)(reading - SLIDER_MIN_READING) * RGB_MATRIX_MAXIMUM_BRIGHTNESS) / (SLIDER_MAX_READING - SLIDER_MIN_READING);
 
-    if (last_val < 0 || slider_resync) { // first read after boot or after switching back: remember the position, keep the saved brightness
+    // The slider position is the brightness while the knob is moved, and it is never saved (no EEPROM writes).
+    // At boot, and after switching back from MIDI, the lights keep their brightness until the knob moves.
+    if (last_val < 0 || slider_resync) {
         slider_resync = false;
         last_val      = val;
         return;
@@ -220,7 +223,7 @@ void slider_task(void) {
     if (abs((int16_t)val - last_val) >= SLIDER_HYSTERESIS || (at_end && val != last_val)) {
         last_val  = val;
         hsv_t hsv = rgb_matrix_get_hsv();
-        rgb_matrix_sethsv(hsv.h, hsv.s, val);
+        rgb_matrix_sethsv_noeeprom(hsv.h, hsv.s, val);
     }
 }
 
@@ -266,7 +269,7 @@ _Static_assert((EECONFIG_KB_DATA_SIZE) >= sizeof(numpad_eeprom_t), "Define EECON
 #define HOST_DATA_MAGIC 0x5A
 #define SLIDER_DATA_MAGIC 0xA7 // above any old Solid FX fade byte (fade + 1 <= 101), so old data is never mistaken for slider data
 static uint8_t saved_host   = 1;
-static uint8_t saved_paired = 0x01; // nothing saved yet: assume host 1 is the Mac you already paired
+static uint8_t saved_paired = 0x00; // nothing saved yet: no host is paired
 
 static void numpad_eeprom_save(void) {
     numpad_eeprom_t d = {slider_cfg.mode, slider_cfg.cc, slider_cfg.channel, SLIDER_DATA_MAGIC, 0, saved_host, saved_paired, HOST_DATA_MAGIC, 0};
@@ -358,12 +361,14 @@ bool rgb_matrix_indicators_advanced_kb(uint8_t led_min, uint8_t led_max) {
 // keyboard_init() is what starts RGBLight (and so any saved animated sidelight mode), so the wireless side is
 // now ready first. Its saved host/paired state is loaded first.
 static void numpad_early_init(void) {
-    numpad_eeprom_load();
+    wireless_init(); // first, right after the PW_EN rail: this unit only boots reliably in this order
     battery_init();
-    wireless_init();
+    numpad_eeprom_load();
+    wireless_restore(saved_host, saved_paired);
 }
 
 void keyboard_post_init_kb(void) {
+    wireless_rebase_timers(); // wireless_init() ran in pre-init, before QMK's timer restarted
   #ifdef NUMPAD_SIDELIGHTS
       rgb_matrix_set_flags_noeeprom(LED_FLAG_KEYLIGHT | LED_FLAG_MODIFIER); // effects run on the keys only
   #endif
@@ -375,6 +380,6 @@ void keyboard_post_init_kb(void) {
 void housekeeping_task_kb(void) {
     battery_task();
     hostkeys_task();
-    slider_task();
     wireless_task();
+    slider_task();
 }

@@ -12,13 +12,6 @@
             "keyboard": true
         }
     },
-    "eeprom": {
-        "driver": "wear_leveling",
-        "wear_leveling": {
-            "driver": "spi_flash",
-            "backing_size": 2048
-        }
-    },
     "encoder": {
         "rotary": [
             {"pin_a": "A2", "pin_b": "A1"}

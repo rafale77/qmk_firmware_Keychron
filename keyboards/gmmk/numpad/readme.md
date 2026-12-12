@@ -164,3 +164,24 @@ Wireless links lose bytes now and then, so the driver does not simply fire and f
 ## License
 
 GPL-2.0-or-later, like QMK.
+
+## EEPROM
+
+The settings (VIA, Solid FX, slider, host and pairing) are stored in the MCU's own flash (QMK's default `embedded_flash` wear-leveling driver for the WB32F3G71, 2 KB at the end of the flash), outside the 96 KB the firmware uses.
+
+The stock firmware keeps its keymap and lighting profiles in an external SPI flash chip (chip select B6), which this firmware leaves alone, so going back to the stock firmware keeps its saved profiles. Its chip select is held high at start-up so the chip ignores the LED driver, which shares the SPI bus.
+
+QMK used to store its EEPROM in that external chip too. That setup is kept here in case it is needed again. One numpad (WB32 ROM bootloader 0.4) would not start reliably with it: no lights, no USB, no way into DFU except the PCB button. With the settings in the MCU flash it starts every time. To go back, replace the `eeprom` section of `keyboard.json` with:
+
+```json
+"eeprom": {
+    "driver": "wear_leveling",
+    "wear_leveling": {
+        "driver": "spi_flash",
+        "backing_size": 2048
+    }
+},
+```
+
+and un-comment `EXTERNAL_FLASH_SPI_SLAVE_SELECT_PIN` in `config.h`.
+
