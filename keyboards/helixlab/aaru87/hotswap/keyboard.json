@@ -1,5 +1,5 @@
 {
-    "modules": ["rafale77/solid_fx", "rafale77/boot_greeting"],
+    "modules": ["rafale77/solid_fx", "rafale77/boot_greeting", "rafale77/physical_chords"],
     "features": {
         "rgb_matrix": true,
         "rgblight": true

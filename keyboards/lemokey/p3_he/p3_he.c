@@ -15,6 +15,12 @@
  */
 
 #include "keychron.h"
+
+// Bootmagic (holding the bootmagic key at power-up) only enters the bootloader here. QMK's default also clears the
+// EEPROM, which wiped the settings every time the key was used to get into DFU. Settings are cleared on purpose
+// instead (the EE_CLR keycode, or the board's own reset combination).
+void bootmagic_reset_eeprom(void) {}
+
 void keyboard_post_init_kb(void) {
     keychron_common_init();
     keyboard_post_init_user();

@@ -131,6 +131,7 @@ const physical_chord_t physical_chords[] = {
     {3, 1, HK_HOST_2}, // Num Lock + 2: host 2
     {3, 2, HK_HOST_3}, // Num Lock + 3: host 3
     {1, 3, HK_PAIR},   // Num Lock + +: pair the current host slot
+    {4, 0, EE_CLR},    // Num Lock + 0: erase all settings (EEPROM) and restart
 };
 const uint8_t physical_chords_count = ARRAY_SIZE(physical_chords);
 
@@ -140,7 +141,21 @@ bool pre_process_record_kb(uint16_t keycode, keyrecord_t *record) {
     return pre_process_record_user(keycode, record);
 }
 
+// Bootmagic (holding the bootmagic key at power-up) only enters the bootloader here. QMK's default also clears the
+// EEPROM, which wiped the settings every time the key was used to get into DFU. Settings are cleared on purpose with
+// Num Lock + 0 (below) or the EE_CLR keycode.
+void bootmagic_reset_eeprom(void) {}
+
 bool process_record_kb(uint16_t keycode, keyrecord_t *record) {
+    // The chord module calls process_record_kb() directly, so QMK's own EE_CLR handling is not reached: do it here
+    // (the same as QMK does: invalidate the EEPROM, then restart so the defaults are written).
+    if (keycode == EE_CLR) {
+        if (record->event.pressed) {
+            eeconfig_disable();
+            soft_reset_keyboard();
+        }
+        return false;
+    }
     if (!hostkeys_process(keycode, record)) return false;
     return process_record_user(keycode, record);
 }

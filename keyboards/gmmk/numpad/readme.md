@@ -26,12 +26,13 @@ The radio module identifies itself as `ITON Bluetooth HID Adapter A01`. The firm
 |---|---|
 | Switch to host 1, 2 or 3 | Hold **Num Lock**, then hold **1**, **2** or **3** for 1.5 seconds |
 | Pair a new device on the current host slot | Hold **Num Lock**, then hold **+** for 1.5 seconds |
+| Erase all settings (keymap, lighting, slider, host and pairing) and restart | Hold **Num Lock**, then hold **0** for 1.5 seconds |
 | Use Bluetooth | Unplug USB and slide the Off/BT switch to **BT** |
 | Wake the numpad after it went to sleep | Press any key |
 
 These key combinations are fixed in the firmware (`rafale77/physical_chords` module). They use matrix positions, not keycodes, so reassigning those keys in VIA does not affect them.
 
-* While Num Lock is held, 1, 2, 3 and + type nothing. Letting go before 1.5 seconds cancels without doing anything.
+* While Num Lock is held, 1, 2, 3, + and 0 type nothing. Letting go before 1.5 seconds cancels without doing anything.
 * A plain tap of Num Lock still works. It is sent when the key is released, because the firmware has to wait and see whether you are starting a combination. If VIA puts a layer key or a modifier on that position (the default keymap has `MO(1)`), it works as usual while held.
 
 ## Where do key presses go?
@@ -178,6 +179,14 @@ The LED driver shares the SPI bus with that flash chip. If the chip is read whil
 
 Removing the `eeprom` block from `keyboard.json` and the `EXTERNAL_FLASH_SPI_SLAVE_SELECT_PIN` line from `config.h` makes QMK use the default `embedded_flash` driver for the WB32F3G71 (2 KB at the end of the MCU flash, outside the 96 KB the firmware uses). The firmware still builds and boots that way, and the external chip is then left completely alone (its chip select is held high at start-up). The build is about 1 KB larger.
 
+### Erasing the settings (Num Lock + 0)
+
+Hold **Num Lock**, then hold **0** for 1.5 seconds. The settings area is invalidated and the numpad restarts, and on the next start the defaults are written (the keymap, lighting, slider, host and pairing flags). The combination is fixed in the firmware like the others, so it works whatever VIA assigns to those keys. The QMK `EE_CLR` keycode does the same if you put it on a key.
+
+### Bootmagic keeps the settings
+
+Holding **Num Lock** while plugging the numpad in (bootmagic) only enters the bootloader. QMK's default also erases the EEPROM at that moment, and this firmware overrides that, so using it to get into DFU for a flash does not lose the settings. The PCB button enters DFU as well and never touched them. To start from clean defaults after a flash, use Num Lock + 0.
+
 ### After flashing
 
-A different VIA build date resets the VIA keymap, macros and layout options. If the whole EEPROM is cleared as well, the host and pairing flags are lost. With nothing saved, the firmware does not assume the slot is unpaired: it tries to reconnect to a host the radio module may still remember, and only starts pairing if nothing connects within 6 seconds.
+A different VIA build date resets the VIA keymap, macros and layout options. If the whole EEPROM is cleared as well (Num Lock + 0), the host and pairing flags are lost. With nothing saved, the firmware does not assume the slot is unpaired: it tries to reconnect to a host the radio module may still remember, and only starts pairing if nothing connects within 6 seconds.

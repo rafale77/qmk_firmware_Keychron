@@ -21,3 +21,9 @@ Enter the bootloader in 3 ways:
 * **Bootmagic reset**: Hold down the key at (0,0) in the matrix (usually the top left key or Escape) and plug in the keyboard
 * **Physical reset button**: Briefly press the button on the back of the PCB - some may have pads you must short instead
 * **Keycode in layout**: Press the key mapped to `QK_BOOT` if it is available
+
+## Settings reset
+
+Holding the bootmagic key at power-up only enters the bootloader. It does not erase the EEPROM, so flashing through it keeps the saved settings.
+
+To erase all settings (keymap and lighting) and restart with the defaults, hold **Fn**, then hold **Backspace**. After 1.5 seconds the combination is recognised and the Backspace LED starts blinking red. If you keep holding Backspace for 3 more seconds, the LED turns solid red for a second and then the keyboard erases its settings and restarts. Letting go before the LED turns solid red cancels. The combination is fixed in the firmware (`rafale77/physical_chords` module, matrix positions), so reassigning those keys in VIA does not affect it. The R100 uses the same combination.

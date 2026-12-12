@@ -22,6 +22,11 @@
 /* Style: BOOT_GREETING_HI ("Hi!") or BOOT_GREETING_RAINBOW (rainbow sweep, left to right) */
 #define BOOT_GREETING_STYLE BOOT_GREETING_RAINBOW
 
+/* Physical chords (physical_chords module): hold Fn, then Backspace, to erase all settings (see aaru87.c).
+ * Matrix position of the Fn key. */
+#define PHYSICAL_CHORDS_TRIGGER_ROW 5
+#define PHYSICAL_CHORDS_TRIGGER_COL 11
+
 // Correct colors for strange strong blue on Aaru. Orange
 #define SOLID_FX_HUE_DEG 24    // animation color hue, 0-360 (60 = yellow) 34 before white balance 23 after
 #define SOLID_FX_SAT_PCT 100   // 0-100
