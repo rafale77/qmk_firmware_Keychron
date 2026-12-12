@@ -401,8 +401,7 @@ Logo LED settings are available in VIA under the "Lighting" tab using channel 2 
    }
 
    void housekeeping_task_kb(void) {
-       kb_housekeeping_task();
-       housekeeping_task_user();
+       kb_housekeeping_task(); // QMK calls housekeeping_task_user() itself
    }
 
    void keyboard_post_init_kb(void) {

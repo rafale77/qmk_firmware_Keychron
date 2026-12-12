@@ -163,7 +163,6 @@ static void status_leds_task(void) {
 void housekeeping_task_kb(void) {
     kb_housekeeping_task();
     status_leds_task();
-    housekeeping_task_user();
 }
 
 void eeconfig_init_kb(void) {
