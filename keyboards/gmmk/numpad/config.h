@@ -39,6 +39,7 @@
 #define EXTERNAL_FLASH_SPI_SLAVE_SELECT_PIN B6
 
 #define ENCODER_RESOLUTION 4
+#define TAP_CODE_DELAY 10 // ms between press and release of taps QMK sends itself; sets the encoder's volume key taps (ENCODER_MAP_KEY_DELAY)
 
 #define SOLID_SPLASH_RING_WIDTH  80
 #define SOLID_SPLASH_MAX_RADIUS  150

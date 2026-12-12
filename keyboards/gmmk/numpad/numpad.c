@@ -17,10 +17,61 @@
 
 #include "quantum.h"
 #include "wireless.h"
-#include "battery.h"
-#include "slider.h"
-#include "hostkeys.h"
+#include "analog.h"
+#include "atomic_util.h"
+#ifdef MIDI_ENABLE
+#    include "qmk_midi.h"
+#endif
+#ifdef VIA_ENABLE
+#    include "via.h"
+#endif
 #include "physical_chords.h"
+
+// ---- Key matrix: QMK's stock column scan, plus the knob's push switch ----
+// Based on the matrix code by Cameron Varley (@RustedAperture). The keys are scanned as in QMK's matrix.c; the
+// only addition is the knob's switch (CALC, matrix [2,3]), read directly from B8 while column 3 is scanned.
+// This definition overrides QMK's weak matrix_read_rows_on_col().
+static const pin_t row_pins[MATRIX_ROWS] = MATRIX_ROW_PINS;
+static const pin_t col_pins[MATRIX_COLS] = MATRIX_COL_PINS;
+
+static void select_col(uint8_t col) {
+    ATOMIC_BLOCK_FORCEON {
+        gpio_set_pin_output(col_pins[col]);
+        gpio_write_pin_low(col_pins[col]);
+    }
+}
+
+static void unselect_col(uint8_t col) {
+    ATOMIC_BLOCK_FORCEON {
+#ifdef MATRIX_UNSELECT_DRIVE_HIGH
+        gpio_set_pin_output(col_pins[col]);
+        gpio_write_pin_high(col_pins[col]);
+#else
+        gpio_set_pin_input_high(col_pins[col]);
+#endif
+    }
+}
+
+void matrix_read_rows_on_col(matrix_row_t current_matrix[], uint8_t current_col, matrix_row_t row_shifter) {
+    bool key_pressed = false;
+
+    select_col(current_col);
+    matrix_output_select_delay();
+
+    for (uint8_t row_index = 0; row_index < MATRIX_ROWS; row_index++) {
+        if (current_col == 3 && row_index == 2 && gpio_read_pin(B8)) { // the knob's switch: high = pressed
+            current_matrix[row_index] |= row_shifter;
+        } else if (gpio_read_pin(row_pins[row_index]) == 0) { // row pin low: the key in this column is pressed
+            current_matrix[row_index] |= row_shifter;
+            key_pressed = true;
+        } else {
+            current_matrix[row_index] &= ~row_shifter;
+        }
+    }
+
+    unselect_col(current_col);
+    matrix_output_unselect_delay(current_col, key_pressed); // wait for all row signals to go high
+}
 
 #ifdef RGB_MATRIX_ENABLE
 
@@ -99,11 +150,113 @@ bool process_record_kb(uint16_t keycode, keyrecord_t *record) {
     return process_record_user(keycode, record);
 }
 
+// ---- Slider: backlight brightness or MIDI control change, chosen in VIA ----
+// Set in the VIA "Slider" menu and saved in the keyboard EEPROM block (see below).
+typedef enum { SLIDER_BRIGHTNESS = 0, SLIDER_MIDI_CC = 1 } slider_mode_t;
+
+typedef struct {
+    uint8_t mode;    // slider_mode_t
+    uint8_t cc;      // MIDI controller number, 0-127
+    uint8_t channel; // MIDI channel, 1-16
+} slider_config_t;
+
+#define SLIDER_DEFAULT_CC 7 // channel volume
+#define SLIDER_DEFAULT_CHANNEL 1
+
+#define SLIDER_MIN_READING 8   // reading with the slider at the bottom stop
+#define SLIDER_MAX_READING 950 // the value you settled on
+#define SLIDER_HYSTERESIS 5
+#define SLIDER_MIDI_MIN_MOVE 4 // raw counts the slider must move before another MIDI message is sent
+
+// VIA custom channel 0, value ids 10 = function, 11 = MIDI CC number, 12 = MIDI channel (saved by numpad_eeprom_save)
+#define SLIDER_VIA_MODE 10
+#define SLIDER_VIA_CC 11
+#define SLIDER_VIA_CHANNEL 12
+
+static slider_config_t slider_cfg = {SLIDER_BRIGHTNESS, SLIDER_DEFAULT_CC, SLIDER_DEFAULT_CHANNEL};
+
+static bool slider_resync = true; // after boot or a function change: take the slider position without acting on it
+
+void slider_task(void) {
+    static uint8_t divisor  = 0;
+    static int16_t last_val = -1;  // brightness the slider last applied; -1 = not synced yet
+#ifdef MIDI_ENABLE
+    static int16_t last_raw = -1;  // reading behind the last MIDI message
+    static int16_t last_cc  = -1;  // MIDI value last sent
+#endif
+    if (divisor++) return;         // run once every 256 passes
+
+    uint16_t reading = analogReadPin(SLIDER_PIN);
+    if (reading < SLIDER_MIN_READING) reading = SLIDER_MIN_READING;
+    if (reading > SLIDER_MAX_READING) reading = SLIDER_MAX_READING;
+
+    if (slider_cfg.mode == SLIDER_MIDI_CC) {
+#ifdef MIDI_ENABLE
+        uint8_t val = ((uint32_t)(reading - SLIDER_MIN_READING) * 127) / (SLIDER_MAX_READING - SLIDER_MIN_READING);
+        if (slider_resync) { // just switched to MIDI (or booted): remember where the slider is, send nothing yet
+            slider_resync = false;
+            last_raw      = reading;
+            last_cc       = val;
+            last_val      = -1;
+            return;
+        }
+        if (val != last_cc && abs((int16_t)reading - last_raw) >= SLIDER_MIDI_MIN_MOVE) {
+            last_raw = reading;
+            last_cc  = val;
+            midi_send_cc(&midi_device, (uint8_t)(slider_cfg.channel - 1) & 0x0F, slider_cfg.cc & 0x7F, val);
+        }
+#endif
+        return;
+    }
+
+    uint8_t val = ((uint32_t)(reading - SLIDER_MIN_READING) * RGB_MATRIX_MAXIMUM_BRIGHTNESS) / (SLIDER_MAX_READING - SLIDER_MIN_READING);
+
+    if (last_val < 0 || slider_resync) { // first read after boot or after switching back: remember the position, keep the saved brightness
+        slider_resync = false;
+        last_val      = val;
+        return;
+    }
+    bool at_end = (val == 0 || val == RGB_MATRIX_MAXIMUM_BRIGHTNESS);
+    if (abs((int16_t)val - last_val) >= SLIDER_HYSTERESIS || (at_end && val != last_val)) {
+        last_val  = val;
+        hsv_t hsv = rgb_matrix_get_hsv();
+        rgb_matrix_sethsv(hsv.h, hsv.s, val);
+    }
+}
+
+#ifdef VIA_ENABLE
+static bool slider_via_command(uint8_t *data, uint8_t length) {
+    // data = [ command_id, channel_id, value_id, value_data... ]
+    if (data[1] != id_custom_channel || data[2] < SLIDER_VIA_MODE || data[2] > SLIDER_VIA_CHANNEL) return false;
+    uint8_t *v = &data[3];
+    if (data[0] == id_custom_set_value) {
+        if (data[2] == SLIDER_VIA_MODE) {
+            uint8_t m = v[0] == SLIDER_MIDI_CC ? SLIDER_MIDI_CC : SLIDER_BRIGHTNESS;
+#    ifndef MIDI_ENABLE
+            m = SLIDER_BRIGHTNESS;
+#    endif
+            if (m != slider_cfg.mode) slider_resync = true;
+            slider_cfg.mode = m;
+        } else if (data[2] == SLIDER_VIA_CC) {
+            slider_cfg.cc = v[0] & 0x7F;
+        } else {
+            slider_cfg.channel = (v[0] < 1) ? 1 : (v[0] > 16 ? 16 : v[0]);
+        }
+        return true;
+    }
+    if (data[0] == id_custom_get_value) {
+        v[0] = data[2] == SLIDER_VIA_MODE ? slider_cfg.mode : (data[2] == SLIDER_VIA_CC ? slider_cfg.cc : slider_cfg.channel);
+        return true;
+    }
+    return false;
+}
+#endif // VIA_ENABLE
+
 // ---- Saved wireless host/paired state (keyboard EEPROM block) ----
 // Bytes 0-4 held the Solid FX settings before they moved to the solid_fx module;
 // the host data keeps its old position so existing pairings survive the update.
 typedef struct {
-    uint8_t slider_mode, slider_cc, slider_channel, slider_magic; // slider function (slider.c), valid when slider_magic matches
+    uint8_t slider_mode, slider_cc, slider_channel, slider_magic; // slider function (see "Slider" above), valid when slider_magic matches
     uint8_t unused;
     uint8_t host, paired, magic, reserved;
 } numpad_eeprom_t;
@@ -143,7 +296,7 @@ void    numpad_save_wireless(uint8_t host, uint8_t paired_mask) {
     numpad_eeprom_save();
 }
 
-// ---- VIA custom values: the slider's function (slider.c), then Solid FX (module) ----
+// ---- VIA custom values: the slider's function, then Solid FX (module) ----
 // config.h defines SOLID_FX_NO_VIA_HANDLER so this handler runs first and passes the rest on.
 #ifdef VIA_ENABLE
 #    include "via.h"
