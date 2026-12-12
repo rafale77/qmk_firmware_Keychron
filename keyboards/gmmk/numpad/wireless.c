@@ -23,6 +23,7 @@
 #define RADIO_BATTERY_MS 5000      // battery report interval
 #define INPUT_DEBOUNCE_MS 100
 #define CONNECT_WINDOW_MS 15000    // connect / stay discoverable this long, then deep sleep
+#define CONNECT_FIRST_MS 6000      // slot of unknown state (nothing saved): reconnect this long, then start pairing
 #define STEP_SETTLE_MS 300
 #ifndef SLOT_REPLY_TIMEOUT_MS
 #    define SLOT_REPLY_TIMEOUT_MS 1200 // after AT+KEYBOARD=n the module restarts: send nothing for this long
@@ -89,6 +90,7 @@ static uint8_t      host_leds            = 0; // bit 0 = Num Lock
 static uint8_t      battery_pct          = 100;
 static uint8_t      host                 = 1; // current slot, 1..3
 static uint8_t      paired_mask          = 0; // bit n-1 = slot n has been paired
+static uint8_t      unknown_mask         = 0; // bit n-1 = nothing saved for slot n: try reconnecting before pairing
 static bool         request_pending      = false;
 static uint8_t      request_host         = 1;
 static bool         request_pair         = false;
@@ -378,7 +380,15 @@ static void radio_reset_begin(void) {
 }
 
 /* ---- host management ---- */
+// A slot needs pairing when it is known not to be paired. With nothing saved (first start, or the EEPROM was wiped by
+// a flash) the radio module may still hold the host, so reconnecting is tried first.
+static bool needs_pairing(uint8_t h) {
+    uint8_t bit = 1 << (h - 1);
+    return !(paired_mask & bit) && !(unknown_mask & bit);
+}
+
 static void mark_paired(void) {
+    unknown_mask &= ~(1 << (host - 1));
     uint8_t m = paired_mask | (1 << (host - 1));
     if (m != paired_mask) {
         paired_mask = m;
@@ -512,7 +522,7 @@ void wireless_select_host(uint8_t h) {
     if (h < 1 || h > 3) return;
     if (h == host && mode == MODE_ONLINE) return; // already there
     request_host    = h;
-    request_pair    = !(paired_mask & (1 << (h - 1)));
+    request_pair    = needs_pairing(h);
     request_force   = false;
     request_pending = true;
 }
@@ -537,7 +547,7 @@ void wireless_wake(void) {
     }
     if (mode == MODE_SLEEPING && !request_pending) {
         request_host    = host;
-        request_pair    = !(paired_mask & (1 << (host - 1)));
+        request_pair    = needs_pairing(host);
         request_force   = false;
         request_pending = true;
     }
@@ -563,9 +573,10 @@ void wireless_init(void) {
 }
 
 // Applies the saved host and paired state. Called right after wireless_init(), before the first wireless_task().
-void wireless_restore(uint8_t saved_host, uint8_t saved_paired) {
-    host        = (saved_host >= 1 && saved_host <= 3) ? saved_host : 1;
-    paired_mask = saved_paired & 0x07;
+void wireless_restore(uint8_t saved_host, uint8_t saved_paired, bool saved_valid) {
+    host         = (saved_host >= 1 && saved_host <= 3) ? saved_host : 1;
+    paired_mask  = saved_paired & 0x07;
+    unknown_mask = saved_valid ? 0 : (0x07 & ~paired_mask); // nothing was saved: the state of every slot is unknown
 }
 
 // QMK restarts its millisecond timer in keyboard_init(), after wireless_init() has run in keyboard_pre_init_kb().
@@ -638,7 +649,7 @@ void wireless_task(void) {
         case MODE_STARTUP: // radio is up: bring up the saved host
             if (!request_pending) {
                 request_host    = host;
-                request_pair    = !(paired_mask & (1 << (host - 1)));
+                request_pair    = needs_pairing(host);
                 request_force   = false;
                 request_pending = true;
             }
@@ -652,6 +663,14 @@ void wireless_task(void) {
                 pending_event = WL_EVENT_CONNECTED;
                 mark_paired();
                 wl_dbg("host %u connected\n", (unsigned)host);
+            } else if (mode == MODE_CONNECTING && (unknown_mask & (1 << (host - 1))) && timer_elapsed32(mode_t0) >= CONNECT_FIRST_MS && !request_pending) {
+                // nobody answered: this slot was not paired after all, so start pairing it
+                unknown_mask &= ~(1 << (host - 1));
+                wl_dbg("host %u: no reconnect, pairing\n", (unsigned)host);
+                request_host    = host;
+                request_pair    = true;
+                request_force   = false;
+                request_pending = true;
             } else if (timer_elapsed32(mode_t0) >= CONNECT_WINDOW_MS) {
                 go_sleep();
             }

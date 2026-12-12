@@ -55,6 +55,7 @@ Each host slot (1, 2, 3) is a separate pairing inside the radio module. The modu
 2. The firmware connects to the slot that was last used:
    - If that slot has been paired before, it asks the module to reconnect to that host.
    - If it was never paired, the numpad becomes discoverable.
+   - If nothing is saved (first start, or the EEPROM was cleared by a flash), it first tries to reconnect, and becomes discoverable after 6 seconds without a connection.
 
 ### Switching host (Num Lock + 1, 2 or 3 held for 1.5 s)
 
@@ -167,21 +168,16 @@ GPL-2.0-or-later, like QMK.
 
 ## EEPROM
 
-The settings (VIA, Solid FX, slider, host and pairing) are stored in the MCU's own flash (QMK's default `embedded_flash` wear-leveling driver for the WB32F3G71, 2 KB at the end of the flash), outside the 96 KB the firmware uses.
+The settings (VIA, Solid FX, slider, host and pairing) are stored in the external SPI flash chip (chip select B6) through QMK's `wear_leveling` driver (`spi_flash`, 2 KB backing store at the start of the chip). The stock firmware keeps its own settings on the same chip. QMK only uses the first sector, where the stock firmware keeps its header, so the stock profile data further up is left alone and the stock firmware recreates its header with defaults if you flash it back.
 
-The stock firmware keeps its keymap and lighting profiles in an external SPI flash chip (chip select B6), which this firmware leaves alone, so going back to the stock firmware keeps its saved profiles. Its chip select is held high at start-up so the chip ignores the LED driver, which shares the SPI bus.
+### Start-up order matters
 
-QMK used to store its EEPROM in that external chip too. That setup is kept here in case it is needed again. One numpad (WB32 ROM bootloader 0.4) would not start reliably with it: no lights, no USB, no way into DFU except the PCB button. With the settings in the MCU flash it starts every time. To go back, replace the `eeprom` section of `keyboard.json` with:
+The LED driver shares the SPI bus with that flash chip. If the chip is read while the LED driver is still unpowered, one numpad (WB32 ROM bootloader 0.4) does not start at all: no lights, no USB, no way into DFU except the PCB button. The stock firmware powers the LED driver (PW_EN, B13) and the radio (B14) first and reads its settings later, so `board_init()` in `numpad.c` does the same. It runs before QMK's `keyboard_setup()`, which is where the EEPROM is first read. No delay is needed, the order is enough.
 
-```json
-"eeprom": {
-    "driver": "wear_leveling",
-    "wear_leveling": {
-        "driver": "spi_flash",
-        "backing_size": 2048
-    }
-},
-```
+### Using the MCU flash instead
 
-and un-comment `EXTERNAL_FLASH_SPI_SLAVE_SELECT_PIN` in `config.h`.
+Removing the `eeprom` block from `keyboard.json` and the `EXTERNAL_FLASH_SPI_SLAVE_SELECT_PIN` line from `config.h` makes QMK use the default `embedded_flash` driver for the WB32F3G71 (2 KB at the end of the MCU flash, outside the 96 KB the firmware uses). The firmware still builds and boots that way, and the external chip is then left completely alone (its chip select is held high at start-up). The build is about 1 KB larger.
 
+### After flashing
+
+A different VIA build date resets the VIA keymap, macros and layout options. If the whole EEPROM is cleared as well, the host and pairing flags are lost. With nothing saved, the firmware does not assume the slot is unpaired: it tries to reconnect to a host the radio module may still remember, and only starts pairing if nothing connects within 6 seconds.

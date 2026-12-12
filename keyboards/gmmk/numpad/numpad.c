@@ -119,11 +119,26 @@ const aw20216s_led_t PROGMEM g_aw20216s_leds[AW20216S_LED_COUNT] = {
 
 static void numpad_early_init(void);
 
+// Runs from ChibiOS boardInit(), i.e. BEFORE QMK's keyboard_setup() and so before the first access to the external flash
+// (the SPI EEPROM is initialised first thing in keyboard_setup()). The stock firmware powers the LED driver and the radio
+// before it touches the flash; the LED driver shares the SPI bus, and unpowered it can disturb the bus.
+void board_init(void) {
+    gpio_set_pin_output(AW20216S_PW_EN_PIN);
+    gpio_set_pin_output(RADIO_ENABLE_PIN);
+    gpio_write_pin_high(AW20216S_PW_EN_PIN);
+    gpio_write_pin_high(RADIO_ENABLE_PIN);
+    gpio_set_pin_output(NUMPAD_EXT_FLASH_CS_PIN); // flash deselected
+    gpio_write_pin_high(NUMPAD_EXT_FLASH_CS_PIN);
+}
+
 void keyboard_pre_init_kb(void) {
+    // The rails are already up (board_init); repeated here so the pin state is certain.
+    gpio_set_pin_output(AW20216S_PW_EN_PIN);
+    gpio_set_pin_output(RADIO_ENABLE_PIN);
+    gpio_write_pin_high(AW20216S_PW_EN_PIN);
+    gpio_write_pin_high(RADIO_ENABLE_PIN);
     gpio_set_pin_output(NUMPAD_EXT_FLASH_CS_PIN); // external flash (stock settings) stays deselected: it shares the SPI bus with the LED driver
     gpio_write_pin_high(NUMPAD_EXT_FLASH_CS_PIN);
-    gpio_set_pin_output(AW20216S_PW_EN_PIN);
-    gpio_write_pin_high(AW20216S_PW_EN_PIN);
 
     numpad_early_init();
     keyboard_pre_init_user();
@@ -270,6 +285,7 @@ _Static_assert((EECONFIG_KB_DATA_SIZE) >= sizeof(numpad_eeprom_t), "Define EECON
 #define SLIDER_DATA_MAGIC 0xA7 // above any old Solid FX fade byte (fade + 1 <= 101), so old data is never mistaken for slider data
 static uint8_t saved_host   = 1;
 static uint8_t saved_paired = 0x00; // nothing saved yet: no host is paired
+static bool    saved_valid  = false; // false when nothing was saved yet (first start, or the EEPROM was wiped)
 
 static void numpad_eeprom_save(void) {
     numpad_eeprom_t d = {slider_cfg.mode, slider_cfg.cc, slider_cfg.channel, SLIDER_DATA_MAGIC, 0, saved_host, saved_paired, HOST_DATA_MAGIC, 0};
@@ -282,6 +298,7 @@ static void numpad_eeprom_load(void) {
     if (d.magic == HOST_DATA_MAGIC) {
         saved_host   = (d.host >= 1 && d.host <= 3) ? d.host : 1;
         saved_paired = d.paired & 0x07;
+        saved_valid  = true;
     }
     if (d.slider_magic == SLIDER_DATA_MAGIC) {
         slider_cfg.mode    = d.slider_mode == SLIDER_MIDI_CC ? SLIDER_MIDI_CC : SLIDER_BRIGHTNESS;
@@ -364,7 +381,7 @@ static void numpad_early_init(void) {
     wireless_init(); // first, right after the PW_EN rail: this unit only boots reliably in this order
     battery_init();
     numpad_eeprom_load();
-    wireless_restore(saved_host, saved_paired);
+    wireless_restore(saved_host, saved_paired, saved_valid);
 }
 
 void keyboard_post_init_kb(void) {
