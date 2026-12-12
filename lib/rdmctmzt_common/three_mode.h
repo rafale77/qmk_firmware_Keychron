@@ -53,7 +53,5 @@ bool es_usb_priority_active(void);
 bool es_mode_key_allowed(uint16_t keycode);
 void es_battery_saver_task(void);
 extern uint8_t es_rgb_battery_cap;
-extern uint8_t es_sleep_diag;
-extern bool    es_on_battery;
 extern void Usb_Disconnect(void);
 extern void User_Usb_Deinit(void);

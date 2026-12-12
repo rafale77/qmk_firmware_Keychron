@@ -156,18 +156,6 @@ ignores those positions, and `DEBOUNCE_TYPE = sym_defer_pk` registers a
 press only after 5 ms of stable contact (`asym_eager_defer_pk` took a single
 noise sample as a press).
 
-## Diagnostic builds
-
-Not part of the normal firmware (guarded by a define):
-
-* `make reccazr/r100:via EXTRAFLAGS=-DR100_SLEEP_DIAG`: idle sleep after
-  1 minute; the battery LED shows the sleep attempt (solid = in progress,
-  2 / 3 / 4 blinks = refused / no answer with ACK low / ACK high, flicker =
-  cannot start).
-* `make reccazr/r100:via EXTRAFLAGS=-DR100_RGB_DIAG`: battery LED = cable
-  state (on = battery), slow blink once the RGB timeout has expired; Caps LED
-  blinks whenever the idle timer restarts; battery brightness cap 24.
-
 ## USB behaviour
 
 USB has priority (`USB_PRIORITY_ENABLE 1`, replaces the library's

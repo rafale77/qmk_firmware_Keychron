@@ -126,47 +126,6 @@ static bool     status_confirm       = false;
 static uint16_t status_confirm_timer = 0;
 
 static void status_leds_task(void) {
-#ifdef R100_RGB_DIAG
-    // Diagnostic build: battery LED = cable state seen by the battery saver
-    // (on = on battery, off = cable); Caps LED = blinks (100 ms) whenever the
-    // "last input" timer restarts, i.e. on every key press or phantom matrix change.
-    {
-        static uint32_t last_seen = 0;
-        static uint16_t blink     = 0;
-        uint32_t        el        = last_input_activity_elapsed();
-        if (el < last_seen) blink = timer_read() | 1; // timer restarted
-        last_seen = el;
-        // Battery LED: slow blink once the RGB timeout has expired (the RGB
-        // should then be off); otherwise on = battery, off = cable.
-        bool batt = es_on_battery;
-        if (rgb_matrix_timeouted()) batt = (timer_read() % 1000) < 500;
-        status_led_write(R100_BATT_LED_PIN, batt, R100_BATT_LED_ON_STATE);
-        status_led_write(R100_CAPS_LED_PIN, blink && timer_elapsed(blink) < 100, R100_CAPS_LED_ON_STATE);
-        return;
-    }
-#endif
-#ifdef R100_SLEEP_DIAG
-    // Diagnostic build: battery LED shows the sleep attempt (see three_mode.c)
-    //   slow flicker  = idle long enough but the attempt cannot start
-    //   solid         = attempt in progress
-    //   2 / 3 / 4 blinks, repeated every 3 s = refused / no answer (ACK low) / no answer (ACK high)
-    //   off           = no attempt yet, or asleep (then the Caps LED is off too)
-    if (es_sleep_diag && !Keyboard_Status.System_Sleep_Mode) {
-        uint16_t t  = timer_read();
-        bool     on = false;
-        if (es_sleep_diag == 1) {
-            on = true;
-        } else if (es_sleep_diag == 5) {
-            on = (t % 1000) < 100;
-        } else {
-            uint16_t ph = t % 3000;
-            on          = (ph < es_sleep_diag * 400) && ((ph % 400) < 200);
-        }
-        status_led_write(R100_BATT_LED_PIN, on, R100_BATT_LED_ON_STATE);
-        status_led_write(R100_CAPS_LED_PIN, kb_get_caps_lock_state(), R100_CAPS_LED_ON_STATE);
-        return;
-    }
-#endif
     if (status_confirm && !Keyboard_Status.System_Sleep_Mode) {
         uint16_t t = timer_elapsed(status_confirm_timer);
         if (STATUS_LEDS_ENABLED ? (t < 1000) : (t < 600)) {

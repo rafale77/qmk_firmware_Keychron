@@ -108,17 +108,9 @@
  * - sleep after 5 minutes without key presses in 2.4G/BT mode (a key wakes it)
  * - RGB off after 3 minutes without key presses (10 minutes with a cable)
  * - no LED channel brighter than 96/255 (about 60 % of the 160 maximum) */
-#ifdef R100_SLEEP_DIAG
-#    define IDLE_SLEEP_TIMEOUT 60000 // diagnostic build: 1 minute
-#else
-#    define IDLE_SLEEP_TIMEOUT 300000
-#endif
+#define IDLE_SLEEP_TIMEOUT 300000
 #define BATTERY_RGB_TIMEOUT 180000
-#ifdef R100_RGB_DIAG
-#    define BATTERY_RGB_MAX_VAL 24 // diagnostic build: unmistakably dim on battery
-#else
-#    define BATTERY_RGB_MAX_VAL 96
-#endif
+#define BATTERY_RGB_MAX_VAL 96
 
 /* LED indices used by lib/rdmctmzt_common/keyboard_common.c */
 #define LED_CAP_INDEX 55   // Caps Lock key (also lit, on top of the A0 status LED)

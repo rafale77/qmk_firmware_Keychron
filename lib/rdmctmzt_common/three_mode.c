@@ -483,11 +483,6 @@ void es_usb_priority_task(void) {}
 // "No cable" = no VBUS on ES_USB_POWER_IO for 500 ms.
 // ============================================================================
 uint8_t es_rgb_battery_cap = 0; // read by rgb_matrix_driver_set_color()
-// Sleep attempt state, for a board-level diagnostic display:
-// 0 idle, 1 attempt in progress, 2 module refused (FAIL),
-// 3 no answer (ACK low), 4 no answer (ACK high), 5 waiting (idle, cannot start)
-uint8_t es_sleep_diag = 0;
-bool    es_on_battery = false; // debounced cable state (no VBUS), for diagnostics
 
 #if IDLE_SLEEP_TIMEOUT > 0 || BATTERY_RGB_TIMEOUT > 0 || BATTERY_RGB_MAX_VAL > 0
 #    if IDLE_SLEEP_TIMEOUT > 0
@@ -507,9 +502,8 @@ void es_battery_saver_task(void) {
     // Debounced cable state
     if (!initialised || vbus != !on_battery) {
         if (!initialised || timer_elapsed32(vbus_changed) >= 500) {
-            initialised   = true;
-            on_battery    = !vbus;
-            es_on_battery = on_battery;
+            initialised = true;
+            on_battery  = !vbus;
 #    if BATTERY_RGB_MAX_VAL > 0
             es_rgb_battery_cap = on_battery ? BATTERY_RGB_MAX_VAL : 0;
 #    endif
@@ -544,14 +538,12 @@ void es_battery_saver_task(void) {
         if (!Keyboard_Status.System_Work_Status) {
             // Refused, or it slept and has woken up again: release the wake
             // line, wait at least 30 s before the next attempt
-            es_sleep_diag = 2;
             attempt      = false;
             attempt_time = timer_read32();
             if (!attempt_time) attempt_time = 1;
             es_sleep_cancel();
         } else if (timer_elapsed32(attempt_time) > 5000) {
             // No answer: give up this attempt
-            es_sleep_diag = gpio_read_pin(ES_SPI_ACK_IO) ? 4 : 3;
             osalSysLock();
             Keyboard_Status.System_Work_Status = 0;
             osalSysUnlock();
@@ -560,20 +552,15 @@ void es_battery_saver_task(void) {
         }
         return;
     }
-    if (last_input_activity_elapsed() < 1000) es_sleep_diag = 0; // a key clears the display
     if (!on_battery || Keyboard_Info.Key_Mode == QMK_USB_MODE) return;
     if (last_input_activity_elapsed() < IDLE_SLEEP_TIMEOUT) return;
     if (attempt_time && timer_elapsed32(attempt_time) < 30000) return; // retry spacing
-    if (Init_Spi_Power_Up || Test_Led || Keyboard_Status.System_Work_Status || !Usb_Change_Mode_Wakeup) {
-        if (es_sleep_diag == 0) es_sleep_diag = 5;
-        return;
-    }
+    if (Init_Spi_Power_Up || Test_Led || Keyboard_Status.System_Work_Status || !Usb_Change_Mode_Wakeup) return;
 
     osalSysLock();
     if (!Spi_Send_Recv_Flg && !gpio_read_pin(ES_SPI_ACK_IO)) {
         User_Sleep();
         Keyboard_Status.System_Work_Status = 1;
-        es_sleep_diag = 1;
         attempt      = true;
         attempt_time = timer_read32();
         if (!attempt_time) attempt_time = 1;
