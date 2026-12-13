@@ -389,12 +389,14 @@ static bool needs_pairing(uint8_t h) {
     return !(paired_mask & bit) && !(unknown_mask & bit);
 }
 
+__attribute__((weak)) void wireless_save_state(uint8_t host, uint8_t paired_mask) {}
+
 static void mark_paired(void) {
     unknown_mask &= ~(1 << (host - 1));
     uint8_t m = paired_mask | (1 << (host - 1));
     if (m != paired_mask) {
         paired_mask = m;
-        numpad_save_wireless(host, paired_mask);
+        wireless_save_state(host, paired_mask);
     }
 }
 
@@ -419,7 +421,7 @@ static void begin_request(void) {
     req_t0          = timer_read32();
     last_rx         = timer_read32();
     conn_state      = CONN_UNKNOWN;
-    numpad_save_wireless(host, paired_mask);
+    wireless_save_state(host, paired_mask);
     wl_dbg("host %u: %s\n", (unsigned)host, sel_pair ? "pairing" : "connecting");
 }
 

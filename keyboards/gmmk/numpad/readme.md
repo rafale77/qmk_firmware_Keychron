@@ -26,7 +26,7 @@ The radio module identifies itself as `ITON Bluetooth HID Adapter A01`. The firm
 |---|---|
 | Switch to host 1, 2 or 3 | Hold **Num Lock**, then hold **1**, **2** or **3** for 1.5 seconds |
 | Pair a new device on the current host slot | Hold **Num Lock**, then hold **+** for 1.5 seconds |
-| Erase all settings (keymap, lighting, slider, host and pairing) and restart | Hold **Num Lock**, then hold **0** for 1.5 seconds |
+| Erase all settings (keymap, lighting, slider, host and pairing) and restart | Hold **Num Lock**, then hold **0** for 1.5 seconds, then keep holding **0** for 3 more seconds while its LED blinks red |
 | Use Bluetooth | Unplug USB and slide the Off/BT switch to **BT** |
 | Wake the numpad after it went to sleep | Press any key |
 
@@ -181,7 +181,7 @@ Removing the `eeprom` block from `keyboard.json` and the `EXTERNAL_FLASH_SPI_SLA
 
 ### Erasing the settings (Num Lock + 0)
 
-Hold **Num Lock**, then hold **0** for 1.5 seconds. The settings area is invalidated and the numpad restarts, and on the next start the defaults are written (the keymap, lighting, slider, host and pairing flags). The combination is fixed in the firmware like the others, so it works whatever VIA assigns to those keys. The QMK `EE_CLR` keycode does the same if you put it on a key.
+Hold **Num Lock**, then hold **0** for 1.5 seconds. The 0 key's LED starts blinking red. If you keep holding **0** for 3 more seconds, the LED turns solid red for a second, then the settings area is invalidated and the numpad restarts, and on the next start the defaults are written (the keymap, lighting, slider, host and pairing flags). Letting go of **0** at any point cancels, including once the LED is solid red. This is the `rafale77/eeprom_reset` module. The combination is fixed in the firmware like the others, so it works whatever VIA assigns to those keys. The QMK `EE_CLR` keycode does the same, with the same hold, if you put it on a key.
 
 ### Bootmagic keeps the settings
 

@@ -45,8 +45,10 @@ const physical_chord_t physical_chords[] = {
 const uint8_t physical_chords_count = ARRAY_SIZE(physical_chords);
 ```
 
-Each function is a keycode. By default it is passed to `process_record_kb()`,
-so keyboard and library keycodes work directly; for anything else, define
+Each function is a keycode. By default it is passed to the other modules'
+`process_record` hooks and then to `process_record_kb()`, so keyboard, library
+and module keycodes work directly (for example `EE_CLR` with the `eeprom_reset`
+module); for anything else, define
 custom keycodes and handle them there. To run functions some other way,
 override:
 

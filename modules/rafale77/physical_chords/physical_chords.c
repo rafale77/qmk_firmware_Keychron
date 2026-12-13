@@ -21,7 +21,12 @@ static uint16_t    pending_timer;
 static keyrecord_t pending_record;
 
 __attribute__((weak)) void physical_chords_fire(uint16_t keycode, keyrecord_t *record) {
-    process_record_kb(keycode, record);
+    // Like a key press: the other modules see it first (for example eeprom_reset handles EE_CLR), then the keyboard.
+    // This module's own hook is switched off meanwhile, the record carries the chord key's position.
+    replaying   = true;
+    bool handle = process_record_modules(keycode, record);
+    replaying   = false;
+    if (handle) process_record_kb(keycode, record);
 }
 
 // Keys that do nothing until held: sending them on press cannot type anything.

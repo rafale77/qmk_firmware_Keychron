@@ -1,5 +1,5 @@
 {
-    "modules": ["rafale77/solid_fx", "rafale77/boot_greeting", "rafale77/physical_chords"],
+    "modules": ["rafale77/solid_fx", "rafale77/boot_greeting", "rafale77/physical_chords", "rafale77/eeprom_reset"],
     "features": {
         "rgb_matrix": true,
         "rgblight": true

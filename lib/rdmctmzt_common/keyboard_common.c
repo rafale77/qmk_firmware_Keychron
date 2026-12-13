@@ -830,8 +830,7 @@ bool kb_process_record_common(uint16_t keycode, keyrecord_t *record) {
             return true;
         case EE_CLR: {
             if (record->event.pressed) {
-                Key_Reset_Status      = true;
-                record->event.pressed = false;
+                Key_Reset_Status = true;
                 // Get the LED index for this key position and start blink timer
                 reset_key_led_index = g_led_config.matrix_co[record->event.key.row][record->event.key.col];
                 reset_blink_timer   = timer_read();
@@ -841,8 +840,11 @@ bool kb_process_record_common(uint16_t keycode, keyrecord_t *record) {
                 reset_hold_phase = false;
             }
             Func_Time_3s_Count = 0;
+            // Swallow the keycode: QMK's own EE_CLR handling (process_quantum) would erase at once, and the
+            // chord path (physical_chords_fire) calls this directly and ignores the result, so nothing
+            // downstream needs to see EE_CLR at all.
+            return false;
         }
-            return true;
         case QMK_DEBUG_SWITCH: {
             if (record->event.pressed) {
                 Debug_Mode_Switch_Position();

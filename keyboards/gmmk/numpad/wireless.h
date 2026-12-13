@@ -11,8 +11,9 @@ void wireless_rebase_timers(void);                                              
 void wireless_task(void);                                                          // every pass: battery, radio, transport
 void wireless_wake(void);                                                          // key activity: wakes the radio from deep sleep
 
-// Saving the host / paired state, implemented in numpad.c
-void numpad_save_wireless(uint8_t host, uint8_t paired_mask);
+// Called whenever the host slot or the paired mask changes. The default does nothing (nothing is remembered);
+// the keyboard overrides it to persist them (numpad.c) and passes them back through wireless_restore() at start-up.
+void wireless_save_state(uint8_t host, uint8_t paired_mask);
 
 bool battery_warning_blink(void); // true during the red sidelight blink window
 
