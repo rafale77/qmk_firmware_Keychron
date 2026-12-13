@@ -840,9 +840,9 @@ bool kb_process_record_common(uint16_t keycode, keyrecord_t *record) {
                 reset_hold_phase = false;
             }
             Func_Time_3s_Count = 0;
-            // Swallow the keycode: QMK's own EE_CLR handling (process_quantum) would erase at once, and the
-            // chord path (physical_chords_fire) calls this directly and ignores the result, so nothing
-            // downstream needs to see EE_CLR at all.
+            // Swallow the keycode: the keyboard's process_record_kb() returns this result, so QMK's own EE_CLR
+            // handling (which would erase at once) never runs. The erase is done by the hold-timer code instead.
+            // This also holds for a physical_chords chord, which reaches here through process_record_kb().
             return false;
         }
         case QMK_DEBUG_SWITCH: {
