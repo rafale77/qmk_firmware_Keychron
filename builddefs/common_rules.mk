@@ -53,7 +53,10 @@ ifeq ($(strip $(DEBUG_ENABLE)),yes)
 endif
 
 # Always create a map file to see what was compiled and where.
+# (GNU ld syntax: the macOS host linker used by PLATFORM=TEST rejects it.)
+ifneq ($(PLATFORM),TEST)
 LDFLAGS  += -Wl,-Map=$(BUILD_DIR)/$(TARGET).map,--cref
+endif
 
 #---------------- C Compiler Options ----------------
 
